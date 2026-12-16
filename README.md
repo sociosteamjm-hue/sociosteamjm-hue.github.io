@@ -108,12 +108,12 @@ No CDN or package installation is needed for these libraries.
 Serve the directory over HTTP rather than opening `index.html` directly. From the repository root, one simple option is:
 
 ```powershell
-python -m http.server 8080 --directory uat-v3
+python -m http.server 8080 --bind 127.0.0.1
 ```
 
 Then visit `http://localhost:8080/`. Stop the server with `Ctrl+C`.
 
-The public Portuguese form is available at `http://localhost:8080/public.html`. The login page also links to it, so a visitor does not need an application account.
+Open `http://localhost:8080/public.html` to test the public form without an account. The internal login at `http://localhost:8080/index.html` and the public form do not link to each other. Anyone with the login URL can still open the sign-in screen.
 
 ## Fluxo dos pedidos públicos
 
@@ -190,6 +190,7 @@ Use separate test accounts for each role and synthetic member data.
 - [ ] With no valid UAT configuration, the app fails closed and does not save member data to local storage.
 - [ ] An unauthenticated visitor sees no member or receipt data.
 - [ ] An unauthenticated visitor can open `public.html`, but cannot query public requests directly.
+- [ ] Confirm the public logo is not a link and the login screen has no link to the public form.
 - [ ] Submit one membership, quota, and donation request and confirm each receives a `PED-` reference.
 - [ ] Confirm the public form and all validation/error messages are in Portuguese.
 - [ ] Confirm a viewer cannot see the **Pedidos** area or invoke the review operation.
