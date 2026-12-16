@@ -171,8 +171,6 @@
     setMessage('', false);
     setHidden(byId('public-success'), true);
     setHidden(form, false);
-    var type = byId('public-request-type');
-    if (type) type.focus();
   }
 
   function boot() {
@@ -222,7 +220,10 @@
     }
     byId('public-request-type').addEventListener('change', updateRequestType);
     byId('public-request-form').addEventListener('submit', submitRequest);
-    byId('public-new-request').addEventListener('click', resetForm);
+    byId('public-new-request').addEventListener('click', function () {
+      resetForm();
+      byId('public-request-type').focus();
+    });
     boot();
   }, { once: true });
 }());
