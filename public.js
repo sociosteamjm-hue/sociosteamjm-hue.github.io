@@ -212,6 +212,8 @@
   }
 
   document.addEventListener('DOMContentLoaded', function () {
+    var steps = byId('public-steps');
+    if (steps && window.matchMedia && window.matchMedia('(max-width: 860px)').matches) steps.open = false;
     var today = new Date().toISOString().slice(0, 10);
     var paymentDate = byId('public-payment-date');
     if (paymentDate) {

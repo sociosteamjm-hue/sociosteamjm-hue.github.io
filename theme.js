@@ -20,16 +20,20 @@
     return media && media.matches ? 'dark' : 'light';
   }
 
+  function themeButtons() {
+    return document.querySelectorAll('#theme-toggle, #login-theme-toggle');
+  }
+
   function updateControl(theme) {
-    var button = document.getElementById('theme-toggle');
     var label = document.getElementById('theme-toggle-label');
-    if (!button) return;
     var isDark = theme === 'dark';
     var nextLabel = isDark ? 'Modo claro' : 'Modo escuro';
     var accessibleLabel = isDark ? 'Ativar modo claro' : 'Ativar modo escuro';
-    button.setAttribute('aria-pressed', isDark ? 'true' : 'false');
-    button.setAttribute('aria-label', accessibleLabel);
-    button.title = accessibleLabel;
+    themeButtons().forEach(function (button) {
+      button.setAttribute('aria-pressed', isDark ? 'true' : 'false');
+      button.setAttribute('aria-label', accessibleLabel);
+      button.title = accessibleLabel;
+    });
     if (label) label.textContent = nextLabel;
   }
 
@@ -59,8 +63,9 @@
 
   document.addEventListener('DOMContentLoaded', function () {
     updateControl(root.dataset.theme || systemTheme());
-    var button = document.getElementById('theme-toggle');
-    if (button) button.addEventListener('click', toggleTheme);
+    themeButtons().forEach(function (button) {
+      button.addEventListener('click', toggleTheme);
+    });
   }, { once: true });
 
   if (media) {
