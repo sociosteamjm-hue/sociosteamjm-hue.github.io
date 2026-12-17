@@ -62,14 +62,11 @@
     selectedPublicRequest: null,
     activeModal: null,
     focusBeforeModal: null,
-    authQueue: Promise.resolve(),
-    authUserId: null,
     pendingMember: false,
     pendingReceipt: false,
     pendingPublicRequest: false,
     pendingImport: false,
-    toastTimer: null,
-    denyingAccess: false
+    toastTimer: null
   };
 
   function byId(id) {
@@ -264,88 +261,16 @@
         : state.years[0];
       initializeReceiptForm();
 
-      state.client = supabaseSdk.createClient(
-        state.config.supabaseUrl,
-        state.config.supabaseAnonKey,
-        {
-          auth: {
-            persistSession: true,
-            autoRefreshToken: true,
-            detectSessionInUrl: true
-          }
-        }
-      );
-
-      state.client.auth.onAuthStateChange(function (_event, session) {
-        window.setTimeout(function () {
-          queueAuthState(session);
-        }, 0);
-      });
-
-      var sessionResult = await state.client.auth.getSession();
-      if (sessionResult.error) throw sessionResult.error;
-      await queueAuthState(sessionResult.data.session);
+      await window.TeamJMAccess.start(supabaseSdk, state.config, setScreen, openDashboard);
     } catch (error) {
-      failClosed(error && error.message ? error.message : 'Não foi possível iniciar a aplicação UAT.');
+      failClosed('Não foi possível iniciar a aplicação. Verifique a ligação e permita o armazenamento neste navegador.');
     }
   }
 
-  function queueAuthState(session) {
-    state.authQueue = state.authQueue
-      .catch(function () {
-        return undefined;
-      })
-      .then(function () {
-        return applyAuthState(session);
-      });
-    return state.authQueue;
-  }
-
-  async function applyAuthState(session) {
-    if (!session || !session.user) {
-      state.session = null;
-      state.profile = null;
-      state.authUserId = null;
-      state.members = [];
-      state.receipts = [];
-      state.publicRequests = [];
-      state.lastIssuedReceipt = null;
-      state.selectedPublicRequest = null;
-      closeAllModals();
-      clearLoginPending();
-      setScreen('login-screen');
-      setText('login-error', '');
-      return;
-    }
-
-    if (state.authUserId === session.user.id && state.profile) {
-      state.session = session;
-      return;
-    }
-
+  async function openDashboard(client, session, profile) {
+    state.client = client;
     state.session = session;
-    setScreen('loading-screen');
-
-    var roleResult = await state.client
-      .from('app_users')
-      .select('user_id, role, display_name')
-      .eq('user_id', session.user.id)
-      .maybeSingle();
-
-    if (roleResult.error) {
-      await denyAuthenticatedUser('Não foi possível confirmar o perfil de acesso desta conta.');
-      return;
-    }
-
-    var profile = roleResult.data;
-    if (!profile || !Object.prototype.hasOwnProperty.call(CAPABILITIES, profile.role)) {
-      await denyAuthenticatedUser('Esta conta ainda não tem um perfil autorizado na aplicação.');
-      return;
-    }
-
     state.profile = profile;
-    state.authUserId = session.user.id;
-    clearLoginPending();
     applyRoleToUi();
 
     try {
@@ -359,26 +284,6 @@
       renderAll();
       setScreen('app-shell');
       showToast(explainError(error, 'Não foi possível carregar os dados.'), true);
-    }
-  }
-
-  async function denyAuthenticatedUser(message) {
-    state.profile = null;
-    state.authUserId = null;
-    state.members = [];
-    state.receipts = [];
-    state.publicRequests = [];
-    if (state.denyingAccess) return;
-    state.denyingAccess = true;
-    try {
-      await state.client.auth.signOut();
-    } catch (_error) {
-      // O acesso continua fechado mesmo quando o encerramento remoto falha.
-    } finally {
-      state.denyingAccess = false;
-      clearLoginPending();
-      setScreen('login-screen');
-      setText('login-error', message);
     }
   }
 
@@ -947,6 +852,8 @@
     state.selectedPublicRequest = request;
     state.publicRequestDecision = null;
     setHidden(byId('request-decision-options'), true);
+    byId('request-cash-received').checked = false;
+    setHidden(byId('request-cash-received-field'), true);
     setValue('request-send-response', 'no');
     setValue('request-issue-receipt', 'yes');
     setValue('request-send-receipt', 'no');
@@ -986,7 +893,7 @@
 
   function setPublicRequestReviewPending(pending) {
     state.pendingPublicRequest = pending;
-    ['approve-public-request', 'reject-public-request', 'cancel-request-review', 'close-request-review', 'confirm-request-decision', 'back-request-decision', 'request-send-response', 'request-issue-receipt', 'request-send-receipt']
+    ['approve-public-request', 'reject-public-request', 'cancel-request-review', 'close-request-review', 'confirm-request-decision', 'back-request-decision', 'request-send-response', 'request-issue-receipt', 'request-send-receipt', 'request-cash-received']
       .forEach(function (id) {
         var control = byId(id);
         if (control) control.disabled = pending;
@@ -1009,7 +916,8 @@
       return;
     }
     state.publicRequestDecision = decision;
-    var payment = decision === 'approve' && request.request_type !== 'membership';
+    var payment = decision === 'approve' && request.amount != null;
+    setHidden(byId('request-cash-received-field'), !payment || request.payment_method !== 'Dinheiro');
     setText('request-decision-title', decision === 'approve' ? 'Confirmar aprovação' : 'Confirmar rejeição');
     setText('request-decision-summary', 'Pedido PED-' + request.request_number + '. ' + (decision === 'reject' ? 'O pedido ficará rejeitado.' : payment ? 'O pagamento será registado.' : 'Será criado um novo sócio.') + ' Destinatário dos emails: ' + request.email);
     setText('confirm-request-decision', decision === 'approve' ? 'Confirmar aprovação' : 'Confirmar rejeição');
@@ -1032,8 +940,13 @@
     }
 
     if (decision !== 'approve' && decision !== 'reject') return;
+    if (decision === 'approve' && request.payment_method === 'Dinheiro' && !byId('request-cash-received').checked) {
+      showToast('Confirme a recepção do dinheiro. O pedido permanece pendente até ao pagamento.', true);
+      byId('request-cash-received').focus();
+      return;
+    }
     var sendResponse = valueOf('request-send-response') === 'yes';
-    var issueRequested = decision === 'approve' && request.request_type !== 'membership' && valueOf('request-issue-receipt') === 'yes';
+    var issueRequested = decision === 'approve' && request.amount != null && valueOf('request-issue-receipt') === 'yes';
     var sendReceipt = issueRequested && valueOf('request-send-receipt') === 'yes';
     setPublicRequestReviewPending(true);
     try {
@@ -1041,7 +954,8 @@
         p_request_id: request.id,
         p_decision: decision,
         p_review_notes: notes || null,
-        p_issue_receipt: issueRequested
+        p_issue_receipt: issueRequested,
+        p_cash_received: byId('request-cash-received').checked
       });
       if (result.error) throw result.error;
       var response = result.data || {};
@@ -2337,23 +2251,6 @@
     if (previous && document.contains(previous)) previous.focus();
   }
 
-  function closeAllModals() {
-    var emailStatus = byId('email-delivery-status');
-    if (emailStatus) { emailStatus.textContent = ''; setHidden(emailStatus, true); }
-    ['member-modal', 'import-modal', 'request-review-modal'].forEach(function (id) {
-      var modal = byId(id);
-      if (!modal) return;
-      modal.dataset.pending = 'false';
-      modal.hidden = true;
-      modal.setAttribute('aria-hidden', 'true');
-    });
-    state.activeModal = null;
-    state.focusBeforeModal = null;
-    state.selectedPublicRequest = null;
-    state.pendingPublicRequest = false;
-    document.body.classList.remove('modal-open');
-  }
-
   function focusableElements(root) {
     return all(
       'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
@@ -2389,53 +2286,6 @@
     }
   }
 
-  function setLoginPending(pending) {
-    var form = byId('login-form');
-    if (!form) return;
-    all('input, button', form).forEach(function (control) {
-      control.disabled = pending;
-    });
-    form.setAttribute('aria-busy', pending ? 'true' : 'false');
-  }
-
-  function clearLoginPending() {
-    setLoginPending(false);
-  }
-
-  async function login(event) {
-    event.preventDefault();
-    if (!state.client) return;
-    setText('login-error', '');
-    setLoginPending(true);
-    try {
-      var result = await state.client.auth.signInWithPassword({
-        email: valueOf('login-email'),
-        password: valueOf('login-password')
-      });
-      if (result.error) throw result.error;
-      await queueAuthState(result.data.session);
-    } catch (error) {
-      setText('login-error', explainError(error, 'Não foi possível iniciar sessão.'));
-      setScreen('login-screen');
-      clearLoginPending();
-    }
-  }
-
-  async function logout() {
-    if (!state.client) return;
-    var button = byId('logout-button');
-    if (button) button.disabled = true;
-    try {
-      var result = await state.client.auth.signOut();
-      if (result.error) throw result.error;
-      await queueAuthState(null);
-    } catch (error) {
-      showToast(explainError(error, 'Não foi possível terminar a sessão.'), true);
-    } finally {
-      if (button) button.disabled = false;
-    }
-  }
-
   function initializeReceiptForm() {
     setValue('receipt-date', new Date().toISOString().slice(0, 10));
     setValue('receipt-member', '');
@@ -2452,8 +2302,6 @@
   }
 
   function bindUi() {
-    listen(byId('login-form'), 'submit', login);
-    listen(byId('logout-button'), 'click', logout);
     listen(document, 'keydown', modalKeydown);
 
     all('.nav-item[data-view]').forEach(function (button) {

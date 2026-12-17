@@ -8,11 +8,16 @@
   <meta name="referrer" content="no-referrer">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' https://*.supabase.co wss://*.supabase.co; font-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
   <title>Team JM — Gestão de sócios</title>
+  <meta name="robots" content="noindex, nofollow">
+  <link rel="icon" type="image/png" sizes="96x96" href="assets/favicon.png">
+  <link rel="apple-touch-icon" sizes="180x180" href="assets/apple-touch-icon.png">
+  <link rel="manifest" href="index.webmanifest">
   <script src="theme.js"></script>
   <link rel="stylesheet" href="styles.css">
   <script defer src="vendor/supabase-2.112.4.min.js"></script>
   <script defer src="vendor/xlsx-0.20.3.full.min.js"></script>
   <script defer src="supabase-config.js"></script>
+  <script defer src="access.js"></script>
   <script defer src="app.js"></script>
 </head>
 <body>
@@ -54,34 +59,92 @@
       <svg class="theme-icon theme-icon--moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 13A9 9 0 1 1 11 3a7.5 7.5 0 0 0 10 10Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>
       <svg class="theme-icon theme-icon--sun" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 1h2v3h-2V1Zm0 19h2v3h-2v-3ZM3.5 4.9l1.4-1.4L7 5.6 5.6 7 3.5 4.9Zm13.4 13.5 1.4-1.4 2.1 2.1-1.4 1.4-2.1-2.1ZM1 11h3v2H1v-2Zm19 0h3v2h-3v-2ZM3.5 19.1 5.6 17 7 18.4l-2.1 2.1-1.4-1.4ZM16.9 5.6 19 3.5l1.4 1.4L18.4 7l-1.5-1.4ZM12 7a5 5 0 1 1 0 10 5 5 0 0 1 0-10Zm0 2a3 3 0 1 0 0 6 3 3 0 0 0 0-6Z"/></svg>
     </button>
-    <form id="login-form" class="login-card">
+    <div class="login-card">
       <img class="login-logo" src="assets/team-jm.webp" alt="Team JM">
       <div class="login-heading">
         <p class="eyebrow">Área reservada</p>
         <h1 id="login-title">Iniciar sessão</h1>
       </div>
 
-      <label class="field" for="login-email">
-        <span>Email</span>
-        <input id="login-email" name="email" type="email" inputmode="email" autocomplete="username" required>
-      </label>
-      <label class="field" for="login-password">
-        <span>Palavra-passe</span>
-        <input id="login-password" name="password" type="password" autocomplete="current-password" required>
-      </label>
-      <button id="login-button" class="button button-primary button-block" type="submit">Entrar</button>
-      <p id="login-error" class="form-message form-message--error" role="alert" aria-live="assertive"></p>
+      <form id="login-form" method="post">
+        <label class="field" for="login-email">
+          <span>Email</span>
+          <input id="login-email" name="email" type="email" inputmode="email" autocomplete="username" required>
+        </label>
+        <div class="field">
+          <label for="login-password">Palavra-passe</label>
+          <div class="password-field">
+            <input id="login-password" name="password" type="password" autocomplete="current-password" required>
+            <button type="button" class="password-toggle" id="show-password" aria-controls="login-password" aria-label="Mostrar palavra-passe" aria-pressed="false">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                <path d="M2 12Q12 -4 22 12Q12 28 2 12Z"/><circle cx="12" cy="12" r="3"/><path class="eye-slash" d="M3 3L21 21"/>
+              </svg>
+            </button>
+          </div>
+        </div>
+        <button id="login-button" class="button button-primary button-block" type="submit">Entrar</button>
+        <button id="forgot-password" class="text-button auth-link" type="button">Esqueci-me da palavra-passe</button>
+      </form>
+
+      <form id="recovery-form" hidden>
+        <p>Abra o link de recuperação neste navegador para definir uma nova palavra-passe.</p>
+        <label class="field" for="recovery-email">
+          <span>Email da conta</span>
+          <input id="recovery-email" type="email" autocomplete="email" required>
+        </label>
+        <button class="button button-primary button-block" type="submit">Enviar link</button>
+      </form>
+
+      <form id="new-password-form" hidden>
+        <label class="field" for="new-password">
+          <span>Nova palavra-passe</span>
+          <input id="new-password" type="password" autocomplete="new-password" minlength="12" required aria-describedby="password-hint">
+          <small id="password-hint">Use pelo menos 12 caracteres.</small>
+        </label>
+        <label class="field" for="confirm-password">
+          <span>Repita a palavra-passe</span>
+          <input id="confirm-password" type="password" autocomplete="new-password" minlength="12" required>
+        </label>
+        <button class="button button-primary button-block" type="submit">Guardar palavra-passe</button>
+      </form>
+
+      <form id="mfa-form" hidden>
+        <div id="mfa-setup" hidden>
+          <p>Para aceder como administrador, associe a conta a uma aplicação de autenticação.</p>
+          <button type="button" class="button button-primary button-block" id="mfa-enroll">Configurar autenticação</button>
+          <div id="mfa-qr" hidden>
+            <p>Leia o código QR com a aplicação ou introduza a chave manualmente.</p>
+            <img id="mfa-image" alt="Código QR para configurar a autenticação">
+            <details><summary>Chave de configuração</summary><code id="mfa-secret"></code></details>
+          </div>
+        </div>
+        <div id="mfa-challenge" hidden>
+          <label class="field" for="mfa-factor" id="mfa-factor-field" hidden>
+            <span>Autenticador</span>
+            <select id="mfa-factor"></select>
+          </label>
+          <label class="field" for="mfa-code">
+            <span>Código da aplicação de autenticação</span>
+            <input id="mfa-code" type="text" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code" required>
+          </label>
+          <button class="button button-primary button-block" type="submit">Verificar código</button>
+        </div>
+      </form>
+
+      <p id="login-error" class="form-message form-message--error" role="alert"></p>
+      <p id="login-status" class="form-message" role="status"></p>
+      <button id="auth-back" class="text-button auth-link" type="button" hidden>Voltar ao início de sessão</button>
       <nav class="social-links" aria-label="Redes sociais Team JM">
         <a href="https://www.facebook.com/share/1LRqaKSXZt/?mibextid=wwXIfr" target="_blank" rel="noopener noreferrer" aria-label="Facebook Team JM (nova janela)" title="Facebook"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M24 12.073C24 5.405 18.627 0 12 0S0 5.405 0 12.073C0 18.1 4.388 23.094 10.125 24v-8.437H7.078v-3.49h3.047V9.413c0-3.025 1.792-4.697 4.533-4.697 1.312 0 2.686.236 2.686.236v2.971h-1.513c-1.491 0-1.956.931-1.956 1.887v2.263h3.328l-.532 3.49h-2.796V24C19.612 23.094 24 18.1 24 12.073z"/></svg></a>
         <a href="https://www.instagram.com/teamjm2026/" target="_blank" rel="noopener noreferrer" aria-label="Instagram Team JM (nova janela)" title="Instagram"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="3" y="3" width="18" height="18" rx="5" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="4" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="17.5" cy="6.5" r="1.25"/></svg></a>
       </nav>
-    </form>
+    </div>
   </section>
 
   <div id="app-shell" class="app-shell" hidden>
     <aside class="sidebar" aria-label="Menu da aplicação">
       <div class="brand">
-        <img src="assets/JM.png" alt="">
+        <img src="assets/team-jm.webp" alt="">
         <div>
           <strong>Team JM</strong>
           <span>Gestão de sócios</span>
@@ -122,12 +185,11 @@
     <main id="main-content" class="main-content" tabindex="-1">
       <header class="topbar">
         <div>
-          <p class="eyebrow">Associação Team JM</p>
           <h1 id="page-title">Resumo</h1>
         </div>
         <div class="top-actions" aria-label="Ações da página">
           <button id="theme-toggle" class="button button-secondary" type="button" aria-pressed="false" aria-label="Ativar modo escuro" title="Ativar modo escuro">
-            <svg class="theme-icon theme-icon--moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.7 15.1A8.4 8.4 0 0 1 8.9 3.3 9 9 0 1 0 20.7 15.1ZM12 20a7 7 0 0 1-5.2-11.7 10.4 10.4 0 0 0 8.9 8.9A7 7 0 0 1 12 20Z"/></svg>
+            <svg class="theme-icon theme-icon--moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 13A9 9 0 1 1 11 3a7.5 7.5 0 0 0 10 10Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>
             <svg class="theme-icon theme-icon--sun" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 1h2v3h-2V1Zm0 19h2v3h-2v-3ZM3.5 4.9l1.4-1.4L7 5.6 5.6 7 3.5 4.9Zm13.4 13.5 1.4-1.4 2.1 2.1-1.4 1.4-2.1-2.1ZM1 11h3v2H1v-2Zm19 0h3v2h-3v-2ZM3.5 19.1 5.6 17 7 18.4l-2.1 2.1-1.4-1.4ZM16.9 5.6 19 3.5l1.4 1.4L18.4 7l-1.5-1.4ZM12 7a5 5 0 1 1 0 10 5 5 0 0 1 0-10Zm0 2a3 3 0 1 0 0 6 3 3 0 0 0 0-6Z"/></svg>
             <span id="theme-toggle-label">Modo escuro</span>
           </button>
@@ -151,9 +213,7 @@
       <section id="dashboard-view" class="view active-view" aria-labelledby="dashboard-heading">
         <div class="section-heading">
           <div>
-            <p class="eyebrow">Visão geral</p>
             <h2 id="dashboard-heading">Estado da associação</h2>
-            <p>Acompanhe sócios, quotas e recibos num só lugar.</p>
           </div>
           <label class="compact-field" for="dashboard-year">
             <span>Ano das quotas</span>
@@ -168,32 +228,32 @@
         </div>
 
         <div class="metric-grid" aria-live="polite">
-          <article class="metric-card metric-card--blue">
+          <article class="metric-card">
             <span class="metric-label">Sócios ativos</span>
             <strong id="total-members">0</strong>
             <span class="metric-note">registos atuais</span>
           </article>
-          <article class="metric-card metric-card--green">
+          <article class="metric-card">
             <span class="metric-label">Quotas pagas</span>
             <strong id="paid-members">0</strong>
             <span id="paid-rate" class="metric-note">0% dos sócios</span>
           </article>
-          <article class="metric-card metric-card--red">
+          <article class="metric-card">
             <span class="metric-label">Quotas em falta</span>
             <strong id="unpaid-members">0</strong>
             <span class="metric-note">a regularizar</span>
           </article>
-          <article class="metric-card metric-card--amber">
+          <article class="metric-card">
             <span class="metric-label">Sem quota registada</span>
             <strong id="unrecorded-members">0</strong>
             <span class="metric-note">sem estado no ano</span>
           </article>
-          <article class="metric-card metric-card--violet">
+          <article class="metric-card">
             <span class="metric-label">Recibos emitidos</span>
             <strong id="receipt-count">0</strong>
             <span class="metric-note">no ano selecionado</span>
           </article>
-          <article class="metric-card metric-card--teal">
+          <article class="metric-card">
             <span class="metric-label">Total recebido</span>
             <strong id="received-value">0,00 €</strong>
             <span class="metric-note">recibos do ano</span>
@@ -227,8 +287,7 @@
       <section id="members-view" class="view" aria-labelledby="members-heading" hidden>
         <div class="section-heading section-heading--members">
           <div>
-            <p class="eyebrow">Diretório</p>
-            <h2 id="members-heading">Listagem de sócios</h2>
+            <h2 id="members-heading" class="sr-only">Listagem de sócios</h2>
             <p>Consulte os registos ativos e removidos.</p>
           </div>
           <div class="filter-grid" role="search">
@@ -286,7 +345,6 @@
       <section id="receipts-view" class="view" aria-labelledby="receipts-heading" hidden>
         <div class="section-heading">
           <div>
-            <p class="eyebrow">Tesouraria</p>
             <h2 id="receipts-heading">Emitir recibo</h2>
             <p>Revise a pré-visualização, emita o recibo e imprima quando estiver pronto.</p>
           </div>
@@ -457,8 +515,7 @@
       <section id="requests-view" class="view" aria-labelledby="requests-heading" hidden data-role-allow="admin,staff">
         <div class="section-heading section-heading--members">
           <div>
-            <p class="eyebrow">Área reservada</p>
-            <h2 id="requests-heading">Pedidos públicos</h2>
+            <h2 id="requests-heading" class="sr-only">Pedidos públicos</h2>
             <p>Confirme os dados e o pagamento antes de aprovar cada pedido.</p>
           </div>
           <label class="compact-field" for="request-status-filter">
@@ -679,9 +736,10 @@
       <div id="request-decision-options" hidden>
         <h3 id="request-decision-title" tabindex="-1">Confirmar decisão</h3>
         <p id="request-decision-summary" class="form-hint"></p>
+        <label id="request-cash-received-field" class="consent-field" for="request-cash-received" hidden><input id="request-cash-received" type="checkbox"><span>Confirmo que recebi o pagamento em dinheiro hoje.</span></label>
         <label class="field" for="request-send-response"><span>Enviar a resposta por email? As notas da revisão serão incluídas.</span><select id="request-send-response"><option value="no">Não</option><option value="yes">Sim</option></select></label>
         <label id="request-issue-receipt-field" class="field" for="request-issue-receipt"><span>Emitir recibo deste pagamento?</span><select id="request-issue-receipt"><option value="yes">Sim</option><option value="no">Não</option></select></label>
-        <label id="request-send-receipt-field" class="field" for="request-send-receipt"><span>Enviar também o recibo por email?</span><select id="request-send-receipt"><option value="no">Não</option><option value="yes">Sim</option></select></label>
+        <label id="request-send-receipt-field" class="field" for="request-send-receipt"><span>Enviar também o recibo em PDF por email?</span><select id="request-send-receipt"><option value="no">Não</option><option value="yes">Sim</option></select></label>
         <p class="form-hint">O envio requer a configuração do Gmail no servidor. Escolher Não não impede a aprovação nem a emissão do recibo.</p>
         <div class="modal-actions">
           <button id="back-request-decision" class="button button-secondary" type="button">Voltar à revisão</button>

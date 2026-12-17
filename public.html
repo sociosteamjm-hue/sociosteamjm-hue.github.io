@@ -8,6 +8,21 @@
   <meta name="referrer" content="no-referrer">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' https://*.supabase.co wss://*.supabase.co; font-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
   <title>Team JM — Adesões, quotas e donativos</title>
+  <link rel="icon" type="image/png" sizes="96x96" href="assets/favicon.png">
+  <link rel="apple-touch-icon" sizes="180x180" href="assets/apple-touch-icon.png">
+  <link rel="manifest" href="public.webmanifest">
+  <meta name="description" content="Peça a adesão à Associação Team JM, comunique o pagamento de uma quota ou faça um donativo.">
+  <meta property="og:type" content="website">
+  <meta property="og:locale" content="pt_PT">
+  <meta property="og:site_name" content="Associação Team JM">
+  <meta property="og:title" content="Team JM — Adesões, quotas e donativos">
+  <meta property="og:description" content="Torne-se sócio, comunique o pagamento de uma quota ou faça um donativo à Associação Team JM.">
+  <meta property="og:url" content="https://sociosteamjm-hue.github.io/public.html">
+  <meta property="og:image" content="https://sociosteamjm-hue.github.io/assets/partilhar.jpg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Associação Team JM — Adesões, quotas e donativos">
+  <meta name="twitter:card" content="summary_large_image">
   <script src="theme.js"></script>
   <link rel="stylesheet" href="styles.css">
   <script defer src="vendor/supabase-2.112.4.min.js"></script>
@@ -37,119 +52,126 @@
 
   <main id="public-main" class="public-main">
     <section class="public-hero" aria-labelledby="public-title">
-      <p class="eyebrow">Associação Team JM</p>
       <h1 id="public-title">Adesões, quotas e donativos</h1>
-      <p>Envie o seu pedido sem criar uma conta. A equipa confirma os dados e o pagamento antes de o aprovar.</p>
+      <p>Envie o seu pedido sem criar uma conta.</p>
     </section>
 
     <div class="public-layout">
-      <aside class="public-information" aria-label="Informações de pagamento">
+      <aside class="public-information" aria-label="Instruções">
         <details class="public-info" id="public-steps" open>
           <summary>Como funciona</summary>
           <ol>
-            <li>Escolha o tipo de pedido e preencha os dados.</li>
-            <li>Para quotas ou donativos, efetue primeiro o pagamento.</li>
-            <li>A equipa verifica o pedido e aprova-o ou rejeita-o.</li>
+            <li id="public-step-first">Escolha como pagar a primeira quota anual.</li>
+            <li id="public-step-next">Indique os dados do pagamento e preencha os seus dados.</li>
+            <li>Guarde a referência do pedido. A equipa vai verificar os dados e o pagamento.</li>
           </ol>
         </details>
-        <section id="payment-instructions" class="public-info" hidden>
-          <h2>Dados para pagamento</h2>
-          <dl class="payment-details">
-            <div><dt>IBAN</dt><dd>PT50 0045 5080 4041 6062 0745 4</dd></div>
-            <div><dt>MB WAY</dt><dd>963 069 801</dd></div>
-            <div><dt>Titular</dt><dd>Associação Team JM</dd></div>
-          </dl>
-          <p class="payment-note"><strong>Importante:</strong> enviar este formulário não confirma o pagamento. A equipa irá verificá-lo antes da aprovação.</p>
-        </section>
       </aside>
 
-      <section class="public-form-panel" aria-labelledby="public-form-title">
+      <section class="public-form-panel" aria-label="Pedido">
         <form id="public-request-form">
-          <div class="panel-heading">
-            <div>
-              <h2 id="public-form-title">Enviar pedido</h2>
-              <p>Os campos assinalados são obrigatórios.</p>
-            </div>
-          </div>
-
           <div class="form-grid">
-            <label class="field field-wide" for="public-request-type">
-              <span>O que pretende fazer? <b aria-hidden="true">*</b></span>
+            <label class="field field-wide request-choice" for="public-request-type">
+              <span id="public-form-title">O que pretende fazer?</span>
               <select id="public-request-type" required>
                 <option value="membership">Tornar-me sócio</option>
                 <option value="quota">Comunicar uma quota paga</option>
                 <option value="donation">Fazer um donativo</option>
               </select>
             </label>
-
             <label id="public-member-number-field" class="field" for="public-member-number" hidden>
-              <span>Número de sócio <b aria-hidden="true">*</b></span>
+              <span>Número de sócio</span>
               <input id="public-member-number" type="number" min="1" step="1" inputmode="numeric">
             </label>
             <label id="public-quota-year-field" class="field" for="public-quota-year" hidden>
-              <span>Ano da quota <b aria-hidden="true">*</b></span>
+              <span>Ano da quota</span>
               <select id="public-quota-year"></select>
             </label>
+            <label class="field" for="public-payment-method">
+              <span>Método de pagamento</span>
+              <select id="public-payment-method" required>
+                <option value="Transferência bancária">Transferência bancária</option>
+                <option value="MB WAY">MB WAY</option>
+                <option id="public-cash-option" value="Dinheiro">Dinheiro</option>
+              </select>
+            </label>
+            <div class="field">
+              <div id="public-annual-fee" aria-live="polite">
+                <span>Quota anual</span>
+                <strong id="public-fee-value"></strong>
+              </div>
+              <label id="public-donation-field" class="field" for="public-amount" hidden>
+                <span>Valor do donativo (€)</span>
+                <input id="public-amount" type="number" min="0.01" step="0.01" inputmode="decimal" disabled>
+              </label>
+            </div>
+          </div>
 
-            <label class="field field-wide" for="public-name">
-              <span>Nome completo ou entidade <b aria-hidden="true">*</b></span>
-              <input id="public-name" type="text" maxlength="200" autocomplete="name" required>
+          <div id="payment-instructions" aria-live="polite">
+            <div id="public-transfer">
+              <div class="payment-destination">
+                <span>IBAN</span>
+                <strong id="public-iban">PT50 0045 5080 4041 6062 0745 4</strong>
+                <button class="text-button" type="button" id="copy-iban">Copiar IBAN</button>
+              </div>
+              <p id="copy-status" role="status"></p>
+              <p>Titular da conta · Associação Team JM</p>
+            </div>
+            <p id="public-mbway" hidden>MB WAY · <strong>963 069 801</strong> · Associação Team JM</p>
+            <p id="public-cash-note" hidden>Entregue o valor à equipa da Team JM. A adesão fica pendente até confirmarmos a entrega.</p>
+          </div>
+
+          <div class="form-grid" id="public-payment-fields">
+            <label class="field" for="public-payment-date">
+              <span>Data do pagamento</span>
+              <input id="public-payment-date" type="date" required>
             </label>
-            <label class="field" for="public-email">
-              <span>Email <b aria-hidden="true">*</b></span>
-              <input id="public-email" type="email" maxlength="320" inputmode="email" autocomplete="email" required>
-            </label>
-            <label class="field" for="public-contact">
-              <span>Contacto telefónico</span>
-              <input id="public-contact" type="tel" maxlength="64" autocomplete="tel">
-            </label>
-            <label class="field" for="public-nif">
-              <span>NIF / NIPC</span>
-              <input id="public-nif" type="text" maxlength="32" inputmode="numeric" autocomplete="off">
-            </label>
-            <label class="field" for="public-postal">
-              <span>Código postal</span>
-              <input id="public-postal" type="text" maxlength="32" inputmode="numeric" autocomplete="postal-code" placeholder="0000-000">
-            </label>
-            <label class="field field-wide" for="public-address">
-              <span>Morada <b aria-hidden="true">*</b></span>
-              <textarea id="public-address" rows="2" maxlength="500" autocomplete="street-address" required></textarea>
-            </label>
-            <label class="field field-wide" for="public-locality">
-              <span>Localidade</span>
-              <input id="public-locality" type="text" maxlength="160" autocomplete="address-level2">
+            <label class="field" for="public-payment-reference">
+              <span>Referência ou descrição</span>
+              <input id="public-payment-reference" type="text" maxlength="120" placeholder="Ex.: nome na transferência" required>
             </label>
           </div>
 
-          <fieldset id="public-payment-fields" class="public-payment-fields" hidden>
-            <legend>Pagamento comunicado</legend>
+          <div class="form-grid">
+            <label class="field" for="public-name">
+              <span>Nome completo ou entidade</span>
+              <input id="public-name" type="text" maxlength="200" autocomplete="name" required>
+            </label>
+            <label class="field" for="public-email">
+              <span>Email</span>
+              <input id="public-email" type="email" maxlength="320" inputmode="email" autocomplete="email" required>
+            </label>
+            <label class="field field-wide" for="public-address">
+              <span>Morada</span>
+              <textarea id="public-address" rows="2" maxlength="500" autocomplete="street-address" required></textarea>
+            </label>
+          </div>
+
+          <details class="public-info" id="public-optional">
+            <summary>Dados opcionais</summary>
             <div class="form-grid">
-              <label class="field" for="public-amount">
-                <span>Valor (€) <b aria-hidden="true">*</b></span>
-                <input id="public-amount" type="number" min="0.01" step="0.01" inputmode="decimal">
+              <label class="field" for="public-postal">
+                <span>Código postal</span>
+                <input id="public-postal" type="text" maxlength="32" autocomplete="postal-code" placeholder="0000-000">
               </label>
-              <label class="field" for="public-payment-method">
-                <span>Método <b aria-hidden="true">*</b></span>
-                <select id="public-payment-method">
-                  <option value="Transferência bancária">Transferência bancária</option>
-                  <option value="MB WAY">MB WAY</option>
-                </select>
+              <label class="field" for="public-locality">
+                <span>Localidade</span>
+                <input id="public-locality" type="text" maxlength="160" autocomplete="address-level2">
               </label>
-              <label class="field" for="public-payment-date">
-                <span>Data do pagamento <b aria-hidden="true">*</b></span>
-                <input id="public-payment-date" type="date">
+              <label class="field" for="public-contact">
+                <span>Contacto telefónico</span>
+                <input id="public-contact" type="tel" maxlength="64" autocomplete="tel">
               </label>
-              <label class="field" for="public-payment-reference">
-                <span>Referência ou descrição <b aria-hidden="true">*</b></span>
-                <input id="public-payment-reference" type="text" maxlength="120" placeholder="Ex.: nome na transferência">
+              <label class="field" for="public-nif">
+                <span>NIF / NIPC</span>
+                <input id="public-nif" type="text" maxlength="32" inputmode="numeric" autocomplete="off">
+              </label>
+              <label class="field field-wide" for="public-message">
+                <span>Mensagem ou observações</span>
+                <textarea id="public-message" rows="3" maxlength="2000"></textarea>
               </label>
             </div>
-          </fieldset>
-
-          <label class="field field-wide" for="public-message">
-            <span>Mensagem ou observações</span>
-            <textarea id="public-message" rows="3" maxlength="2000"></textarea>
-          </label>
+          </details>
 
           <div class="public-honeypot" aria-hidden="true">
             <label for="public-website">Website</label>
@@ -158,19 +180,20 @@
 
           <label class="consent-field" for="public-consent">
             <input id="public-consent" type="checkbox" required>
-            <span>Autorizo a Associação Team JM a tratar estes dados exclusivamente para analisar este pedido.&nbsp;<b aria-hidden="true">*</b></span>
+            <span>Autorizo a Associação Team JM a tratar estes dados exclusivamente para analisar este pedido.</span>
           </label>
 
           <p id="public-form-message" class="form-message" role="status" aria-live="polite"></p>
-          <button id="public-submit-button" class="button button-primary button-block" type="submit">Enviar pedido</button>
+          <button id="public-submit-button" class="button button-primary button-block" type="submit" disabled>Pedir adesão</button>
         </form>
 
         <section id="public-success" class="public-success" hidden tabindex="-1" aria-labelledby="public-success-title">
           <div class="public-success-icon" aria-hidden="true">✓</div>
-          <p class="eyebrow">Pedido recebido</p>
-          <h2 id="public-success-title">Obrigado pelo contacto</h2>
-          <p>O pedido ficou pendente de verificação pela equipa.</p>
-          <p class="public-reference">Referência: <strong id="public-request-reference">—</strong></p>
+          <p class="eyebrow">A aguardar verificação</p>
+          <h2 id="public-success-title">Pedido recebido</h2>
+          <p id="public-next-step"></p>
+          <p id="public-email-status"></p>
+          <p class="public-reference">Guarde esta referência · <strong id="public-request-reference">—</strong></p>
           <button id="public-new-request" class="button button-secondary" type="button">Enviar outro pedido</button>
         </section>
       </section>

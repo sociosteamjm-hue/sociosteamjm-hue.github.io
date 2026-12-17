@@ -4,8 +4,7 @@ O código está preparado para sociosteamjm@gmail.com. Só ficará ativo depois 
 
 ## 1. Base de dados
 
-No projeto usado pelo site, abrir SQL Editor. Se já tem as migrações até 004, executar uma vez supabase/migrations/005_email_optional_receipts.sql e depois supabase/migrations/006_gmail_delivery_claim.sql. Se 005 já foi aplicada, executar apenas 006. Não reinstalar schema.sql numa base existente.
-Numa instalação vazia: schema.sql (já inclui 004) e migrações 005 e 006, nesta ordem.
+Use um projeto isolado para testar a BETA. As três versões apontam para o mesmo projeto por defeito. Num projeto vazio, execute `schema.sql` e depois as migrações 005, 006 e 007. Se já tem a versão 004, aplique apenas as migrações em falta. A migração 008 exige que todos os clientes estejam preparados para o segundo fator. Consulte o [README](README.md) antes de a aplicar.
 
 ## 2. Secrets (apenas no servidor)
 
@@ -16,21 +15,19 @@ Em Supabase → Edge Functions → Secrets, guardar:
 | EMAIL_FROM | sociosteamjm@gmail.com |
 | GMAIL_APP_PASSWORD | Palavra-passe de aplicação criada nessa conta Google |
 
-Não usar a password normal. Não enviar a credencial por mensagem nem guardá-la no GitHub ou em supabase-config.js. O ficheiro .env.example é apenas uma referência sem credenciais. Não são necessários Resend nem EMAIL_PROVIDER.
+O Secret opcional `CONTACT_EMAIL` define o endereço de contacto dos emails. Não usar a password normal. Não enviar a credencial por mensagem nem guardá-la no GitHub ou em supabase-config.js. O ficheiro .env.example é apenas uma referência sem credenciais. Não são necessários Resend nem EMAIL_PROVIDER.
 SUPABASE_URL, SUPABASE_ANON_KEY e SUPABASE_SERVICE_ROLE_KEY são disponibilizadas pelo ambiente Supabase; nunca colocar a service role no browser.
 
 ## 3. Publicar
 
-Em Edge Functions, criar/publicar uma função com o nome exato send-email. No editor colocar o conteúdo de supabase/functions/send-email/index.ts.
-O código importa as dependências npm e liga ao Gmail por TLS na porta 465. Exige sessão válida e perfil admin ou staff; não permite envios anónimos.
+Publique as pastas completas das funções, incluindo os módulos de modelos, PDF e logótipo. A função `submit-public-request` recebe o formulário sem sessão, guarda o pedido e pede ao servidor que envie a confirmação da adesão. A função `send-email` requer autenticação para responder ou enviar um recibo. Só o servidor pode pedir a confirmação automática.
 
-Alternativa com Supabase CLI, dentro de uat-v3:
+Na raiz do repositório, para o projeto de teste isolado, use a CLI do Supabase.
 
-    supabase functions deploy send-email --project-ref ID_DO_PROJETO_DO_SITE
+    supabase functions deploy send-email --project-ref ID_DO_PROJETO_DE_TESTE
+    supabase functions deploy submit-public-request --project-ref ID_DO_PROJETO_DE_TESTE
 
-Manter a verificação JWT conforme supabase/config.toml. Se o gateway devolver 401 com uma sessão válida, verificar a compatibilidade das chaves de assinatura do projeto antes de alterar esta opção. A autenticação getUser dentro da função nunca deve ser removida.
-
-Publicar também app.js e index.html atualizados (e public.html/styles.css para as alterações visuais anteriores).
+Mantenha a verificação JWT de `send-email` e a configuração pública de `submit-public-request` definidas em `supabase/config.toml`. A recuperação de palavra-passe usa o email do Supabase Auth, configurado separadamente.
 
 ## 4. Testar
 
@@ -39,7 +36,7 @@ Abrir um recibo de teste guardado, preencher um email controlado pela associaç�
 Verificar o resultado no site, os Enviados do Gmail e a caixa de entrada/spam do destinatário. Aceitação pelo Gmail não garante entrega.
 
 Testar também um pedido: Sim/Não para resposta, emissão e envio do recibo.
-O recibo é enviado no corpo do email (texto e HTML), não como PDF anexo.
+O email do recibo inclui o PDF em anexo.
 O email geral impresso no recibo continua separado do remetente.
 
 ## Erros e duplicados

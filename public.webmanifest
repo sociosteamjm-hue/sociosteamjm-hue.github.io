@@ -1,0 +1,21 @@
+{
+  "name": "Team JM",
+  "short_name": "Team JM",
+  "lang": "pt-PT",
+  "start_url": "./public.html",
+  "display": "standalone",
+  "background_color": "#f2f5f8",
+  "theme_color": "#102a43",
+  "icons": [
+    {
+      "src": "assets/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "assets/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}

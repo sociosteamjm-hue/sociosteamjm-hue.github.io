@@ -1,10 +1,31 @@
-# TEAM JM — UAT v3
+# Team JM — BETA
 
-Para ativar recibos/respostas por Gmail e as opções de aprovação, seguir
-[EMAIL_SETUP.md](EMAIL_SETUP.md), incluindo migrações 005 e 006 e publicação
-da função send-email. As credenciais ficam apenas nos Secrets do Supabase.
+## Testing safely
 
-This directory is the v3 application upgrade for the existing pre-live Supabase database used by UAT v2. It intentionally keeps the same Supabase URL and browser-safe publishable key. No second Supabase project is required while this database remains the shared pre-live environment.
+BETA, UAT and PROD currently point to the same Supabase project. Publishing a Git branch does not isolate database changes, authentication, payment requests or email. Use the offline suite below or an isolated project with synthetic accounts. Do not apply migration 008 to the shared project while PROD or UAT lacks the second-factor screen. It would block administrator access from those clients.
+
+Run these checks locally with Node 24.15+ LTS and npm. Only the test suite needs a local npm installation. The site uses the vendored browser libraries.
+
+```sh
+npm ci --prefix tests --ignore-scripts
+npm test --prefix tests
+node supabase/functions/submit-public-request/handler.mock-test.mjs
+node supabase/functions/send-email/handler.mock-test.mjs
+node supabase/functions/send-email/templates.test.mjs
+```
+
+The tests use a fresh in-memory PostgreSQL database and mock the Supabase network calls and SMTP. With Deno installed, run `deno test supabase/functions/send-email/receipt-pdf.test.ts` to check the PDF receipts.
+
+## Administrator access and recovery
+
+- Configure **Authentication → MFA** for TOTP enrollment and verification in the isolated project. Administrators scan the QR code or enter the setup key in their authenticator and verify the six-digit code. Previously enrolled administrators use their current authenticator. Staff and viewers retain their roles.
+- Under **Authentication → URL Configuration**, allow the exact internal `index.html` URL for the test origin. Use HTTPS or localhost. Keep the Supabase recovery template’s confirmation link and configure Supabase Auth email delivery separately from receipt email. Open the link in the requesting browser profile. The app uses PKCE and clears the callback URL before showing the password screen. New passwords require at least 12 characters in the UI. Match that minimum in the project's password policy.
+- Signed-in sessions use tab storage. The UI signs out after 15 minutes without interaction and also checks on return from the background. The timer is browser-side. Tokens already issued by the server retain their configured lifetime. Password changes request sign-out across devices.
+- The API enforcement step is [migration 008](supabase/migrations/008_admin_mfa.sql). It requires a verified `aal2` session for admin reads and writes, including privileged RPCs. An admin can still read their own profile to begin verification. Anonymous submissions remain separate. Until this migration is applied the MFA requirement exists only in this client.
+- Verify a second administrator can access the Supabase dashboard before rollout. For a lost authenticator, verify the account holder independently and use Supabase Auth administration to reset their factor. Password recovery does not remove a verified factor.
+- The public URL and preview image in `public.html` use the GitHub Pages production origin. The new social preview becomes available there when the page and its assets are eventually published together.
+
+## Application
 
 The database design includes:
 
@@ -34,9 +55,13 @@ For the existing database already running UAT v2, do **not** reinstall the full 
 
 If the database predates multi-year quota receipts, run migrations `002`, `003`, and `004`, in that order. All migrations are transactional and target the same pre-live database.
 
+### Payment and access migrations
+
+On an isolated database with schema 004, run migrations 005, 006 and 007 in order, skipping any already installed. Deploy both Edge Functions as described in [EMAIL_SETUP.md](EMAIL_SETUP.md). Migration 007 provides the membership payment contract including cash confirmation. Apply 008 once after 007 only in the MFA-ready environment. The original schema file alone does not include these changes. Run migrations from a trusted SQL console.
+
 ## 2. Create users and assign roles
 
-For the simplest UAT flow, create users from **Authentication → Users → Add user → Create new user** in the UAT Supabase dashboard, supply a temporary password, and enable **Auto Confirm User**. The application has no password-setup or password-recovery screen, so use **Send invitation** only after a separate password-completion page has been provided. A database trigger automatically creates an `app_users` row with the safe default role `viewer`. Users cannot promote themselves through the browser API.
+For the simplest UAT flow, create users from **Authentication → Users → Add user → Create new user** in the UAT Supabase dashboard, supply a temporary password, and enable **Auto Confirm User**. Use **Esqueci-me da palavra-passe** on the login screen for password recovery. Invitation completion is a separate flow. A database trigger automatically creates an `app_users` row with the safe default role `viewer`. Users cannot promote themselves through the browser API.
 
 After inviting the first account, promote it from the UAT SQL Editor. Replace the placeholder with that account's email:
 
@@ -93,7 +118,7 @@ Open [`supabase-config.js`](supabase-config.js) and replace only:
 - `supabaseUrl` with the URL of the existing pre-live Supabase project; and
 - `supabaseAnonKey` with that project's browser-safe publishable/anon key.
 
-The v3 configuration is already copied from UAT v2 so both versions target the same pre-live database. Never put a `service_role` key or database password in this file. A publishable/anon key identifies the project; RLS and the signed-in user's role provide authorization.
+The checked-in configuration is shared with the live site. Never put a `service_role` key or database password in this file. A publishable/anon key identifies the project; RLS and the signed-in user's role provide authorization.
 
 The browser dependencies are pinned and vendored locally:
 
@@ -117,16 +142,16 @@ Open `http://localhost:8080/public.html` to test the public form without an acco
 
 ## Fluxo dos pedidos públicos
 
-A página pública permite pedir adesão como sócio, comunicar o pagamento de uma quota ou comunicar um donativo. Não cobra cartões nem confirma automaticamente transferências: o visitante indica os dados do pagamento já efetuado por transferência bancária ou MB WAY.
+A página pública permite pedir a adesão, comunicar o pagamento de uma quota ou registar um donativo. O visitante indica os dados de uma transferência ou de um pagamento por MB WAY. Na adesão pode também optar por entregar o valor em dinheiro à equipa.
 
 Cada submissão fica com o estado **Pendente** e recebe uma referência `PED-número`. Apenas utilizadores `admin` ou `staff` conseguem ler estes pedidos. Na área **Pedidos**, a equipa deve confirmar os dados e o movimento bancário antes de aprovar:
 
-- uma adesão aprovada cria o novo sócio e atribui o próximo número disponível;
-- uma quota aprovada procura o sócio ativo, emite o recibo e marca o respetivo ano como pago na mesma transação;
-- um donativo aprovado emite um recibo sem exigir que o doador seja sócio;
+- uma adesão aprovada cria o novo sócio e regista a quota do ano do pagamento. Para dinheiro, é necessário confirmar a entrega antes de aprovar.
+- uma quota aprovada marca o ano como pago e permite emitir o recibo.
+- um donativo aprovado permite emitir um recibo sem exigir que o doador seja sócio.
 - uma rejeição exige uma nota e não cria sócio nem recibo.
 
-O formulário público nunca permite consultar a lista de pedidos, sócios ou recibos. Inclui um campo anti-bot invisível e limita cada endereço de email a cinco submissões por hora. Antes de uma futura publicação na Internet, recomenda-se acrescentar CAPTCHA/Turnstile e um mecanismo de email transacional caso seja necessário comunicar a decisão automaticamente.
+O formulário público nunca permite consultar a lista de pedidos, sócios ou recibos. Inclui um campo anti-bot invisível e limita cada endereço de email a cinco submissões por hora. O pedido mantém a referência mesmo que o envio do email de confirmação falhe.
 
 ## Theme behavior
 
@@ -189,6 +214,9 @@ Use separate test accounts for each role and synthetic member data.
 
 - [ ] With no valid UAT configuration, the app fails closed and does not save member data to local storage.
 - [ ] An unauthenticated visitor sees no member or receipt data.
+- [ ] Test administrator enrollment, sign-in, invalid codes and recovery on the isolated project.
+- [ ] Check the idle timeout and verify that an old session cannot reopen the dashboard.
+- [ ] Confirm an administrator at AAL1 can read their own profile only and cannot issue a receipt.
 - [ ] An unauthenticated visitor can open `public.html`, but cannot query public requests directly.
 - [ ] Confirm the public logo is not a link and the login screen has no link to the public form.
 - [ ] Submit one membership, quota, and donation request and confirm each receives a `PED-` reference.

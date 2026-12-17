@@ -49,7 +49,7 @@
       Array.prototype.slice.call(form.querySelectorAll('input, select, textarea, button'))
         .forEach(function (control) { control.disabled = pending; });
     }
-    if (button) button.textContent = pending ? 'A enviar…' : 'Enviar pedido';
+    if (button && pending) button.textContent = 'A enviar…';
     if (!pending) updateRequestType();
   }
 
@@ -68,37 +68,75 @@
     }
   }
 
-  function updateRequestType() {
-    var typeControl = byId('public-request-type');
-    var type = valueOf('public-request-type') || 'membership';
-    var previousType = typeControl ? typeControl.dataset.previousType || type : type;
-    var isQuota = type === 'quota';
-    var hasPayment = type === 'quota' || type === 'donation';
-    var memberNumber = byId('public-member-number');
-    var quotaYear = byId('public-quota-year');
-    var amount = byId('public-amount');
-    var paymentMethod = byId('public-payment-method');
-    var paymentDate = byId('public-payment-date');
-    var paymentReference = byId('public-payment-reference');
-
-    setHidden(byId('public-member-number-field'), !isQuota);
-    setHidden(byId('public-quota-year-field'), !isQuota);
-    setHidden(byId('public-payment-fields'), !hasPayment);
-    setHidden(byId('payment-instructions'), !hasPayment);
-
-    if (memberNumber) memberNumber.required = isQuota;
-    if (quotaYear) quotaYear.required = isQuota;
-    [amount, paymentMethod, paymentDate, paymentReference].forEach(function (control) {
-      if (control) control.required = hasPayment;
-    });
-
-    if (amount) {
-      amount.readOnly = isQuota;
-      if (isQuota && state.config) amount.value = state.config.annualFee.toFixed(2);
-      if (!hasPayment) amount.value = '';
-      if (type === 'donation' && previousType === 'quota') amount.value = '';
+  var requests = {
+    membership: {
+      action: 'Pedir adesão',
+      first: 'Escolha como pagar a primeira quota anual.',
+      next: 'A equipa vai verificar os dados e o pagamento. Se a adesão for aprovada, a quota fica registada no ano do pagamento.'
+    },
+    quota: {
+      action: 'Comunicar pagamento',
+      first: 'Indique o seu número de sócio e o ano da quota.',
+      next: 'A equipa vai conferir o pagamento antes de marcar a quota como paga.'
+    },
+    donation: {
+      action: 'Comunicar donativo',
+      first: 'Indique o valor do donativo e o método de pagamento.',
+      next: 'Obrigado pelo apoio. A equipa vai conferir o valor recebido e os dados do donativo.'
     }
-    if (typeControl) typeControl.dataset.previousType = type;
+  };
+
+  function updateRequestType() {
+    var type = valueOf('public-request-type');
+    var method = byId('public-payment-method');
+    var membership = type === 'membership';
+    var donation = type === 'donation';
+    var quota = type === 'quota';
+    var cashOption = byId('public-cash-option');
+    if (!membership && method.value === 'Dinheiro') method.value = 'Transferência bancária';
+    cashOption.disabled = cashOption.hidden = !membership;
+    var cash = method.value === 'Dinheiro';
+    var transfer = method.value === 'Transferência bancária';
+
+    setHidden(byId('public-annual-fee'), donation);
+    setHidden(byId('public-donation-field'), !donation);
+    byId('public-amount').disabled = !donation;
+    byId('public-amount').required = donation;
+    if (!donation) byId('public-amount').value = '';
+
+    ['public-member-number', 'public-quota-year'].forEach(function (id) {
+      setHidden(byId(id + '-field'), !quota);
+      byId(id).disabled = !quota;
+      byId(id).required = quota;
+    });
+    setHidden(byId('public-transfer'), !transfer);
+    setHidden(byId('public-mbway'), cash || transfer);
+    setHidden(byId('public-cash-note'), !cash);
+    setHidden(byId('public-payment-fields'), cash);
+    ['public-payment-date', 'public-payment-reference'].forEach(function (id) {
+      byId(id).disabled = cash;
+      byId(id).required = !cash;
+    });
+    byId('public-payment-reference').placeholder = transfer ? 'Ex.: nome na transferência' : 'Ex.: número de telemóvel';
+    byId('public-step-first').textContent = requests[type].first;
+    byId('public-step-next').textContent = cash
+      ? 'Envie o pedido e entregue o dinheiro à equipa.'
+      : 'Faça o pagamento antes de enviar o pedido. Se já pagou, indique os dados desse pagamento.';
+    byId('copy-status').textContent = '';
+    byId('public-submit-button').textContent = requests[type].action;
+  }
+
+  async function copyIban() {
+    var iban = byId('public-iban');
+    var status = byId('copy-status');
+    try {
+      await navigator.clipboard.writeText(iban.textContent.replace(/\s/g, ''));
+      status.textContent = 'IBAN copiado.';
+    } catch (error) {
+      var selection = window.getSelection();
+      if (selection) selection.selectAllChildren(iban);
+      status.textContent = 'Copie o IBAN selecionado manualmente.';
+    }
   }
 
   function requestPayload() {
@@ -121,12 +159,11 @@
       payload.member_number = valueOf('public-member-number');
       payload.quota_year = valueOf('public-quota-year');
     }
-    if (type === 'quota' || type === 'donation') {
-      payload.amount = valueOf('public-amount');
-      payload.payment_method = valueOf('public-payment-method');
-      payload.payment_date = valueOf('public-payment-date');
-      payload.payment_reference = valueOf('public-payment-reference');
-    }
+    payload.amount = type === 'donation' ? valueOf('public-amount') : state.config.annualFee.toFixed(2);
+    payload.payment_method = valueOf('public-payment-method');
+    var cash = payload.payment_method === 'Dinheiro';
+    payload.payment_date = cash ? null : valueOf('public-payment-date');
+    payload.payment_reference = cash ? null : valueOf('public-payment-reference');
     return payload;
   }
 
@@ -137,16 +174,33 @@
     if (form && !form.reportValidity()) return;
 
     setMessage('', false);
+    var payload = requestPayload();
     setPending(true);
     try {
-      var result = await state.client.rpc('submit_public_request', {
-        payload: requestPayload()
+      var result = await state.client.functions.invoke('submit-public-request', {
+        body: { payload: payload }
       });
-      if (result.error) throw result.error;
+      if (result.error) {
+        var failure = result.error.context;
+        if (failure && typeof failure.json === 'function') {
+          var details = await failure.json().catch(function () { return {}; });
+          if (details.error) throw new Error(details.error);
+        }
+        throw result.error;
+      }
       var response = result.data || {};
       if (!response.request_number) throw new Error('O serviço não devolveu a referência do pedido.');
 
+      byId('public-next-step').textContent = payload.payment_method === 'Dinheiro'
+        ? 'Entregue a quota à equipa da Team JM. A adesão será analisada após a confirmação da entrega.'
+        : requests[payload.request_type].next;
+      setHidden(byId('public-steps'), true);
       byId('public-request-reference').textContent = 'PED-' + response.request_number;
+      byId('public-email-status').textContent = response.email_status === 'sent'
+        ? 'Enviámos um email de confirmação com os dados de pagamento. Verifique também a pasta de spam.'
+        : response.email_status === 'failed'
+          ? 'O pedido foi guardado, mas não foi possível confirmar o envio do email. Guarde esta referência e contacte a equipa pelo 963 069 801 se precisar de ajuda. Não volte a submeter o pedido.'
+          : '';
       setHidden(form, true);
       setHidden(byId('public-success'), false);
       byId('public-success').focus();
@@ -160,6 +214,8 @@
   function resetForm() {
     var form = byId('public-request-form');
     if (form) form.reset();
+    byId('public-optional').open = false;
+    setHidden(byId('public-steps'), false);
     var today = new Date().toISOString().slice(0, 10);
     var paymentDate = byId('public-payment-date');
     if (paymentDate) {
@@ -201,8 +257,11 @@
         state.config.supabaseAnonKey,
         { auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false } }
       );
-      populateYears();
+      byId('public-fee-value').textContent = state.config.annualFee.toLocaleString('pt-PT', {
+        style: 'currency', currency: 'EUR'
+      });
       resetForm();
+      button.disabled = false;
     } catch (error) {
       if (button) button.disabled = true;
       setMessage(explainError(error), true);
@@ -212,12 +271,8 @@
   document.addEventListener('DOMContentLoaded', function () {
     var steps = byId('public-steps');
     if (steps && window.matchMedia && window.matchMedia('(max-width: 860px)').matches) steps.open = false;
-    var today = new Date().toISOString().slice(0, 10);
-    var paymentDate = byId('public-payment-date');
-    if (paymentDate) {
-      paymentDate.value = today;
-      paymentDate.max = today;
-    }
+    byId('copy-iban').addEventListener('click', copyIban);
+    byId('public-payment-method').addEventListener('change', updateRequestType);
     byId('public-request-type').addEventListener('change', updateRequestType);
     byId('public-request-form').addEventListener('submit', submitRequest);
     byId('public-new-request').addEventListener('click', function () {
