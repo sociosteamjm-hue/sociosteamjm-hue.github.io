@@ -42,10 +42,10 @@ function publicPage(doc) {
       const quota = type === 'quota';
       const n = ++sampleNumber;
       const sample = {
-        name: quota ? 'Leonor Silva' : 'Sofia Exemplo ' + n,
+        name: 'Sofia Exemplo ' + n,
         email: quota ? 'leonor@example.invalid' : 'sofia' + n + '@example.invalid',
-        address: 'Rua de Exemplo, ' + (quota ? 1 : 10 + n),
-        locality: 'Batalha', 'payment-reference': 'TESTE-' + n,
+        address: 'Rua de Exemplo, ' + (10 + n) + ', 0000-000 Batalha',
+        'payment-reference': 'TESTE-' + n,
         'payment-date': field('payment-date').max, 'member-number': '1', amount: '25.00'
       };
       for (const [key, value] of Object.entries(sample)) {

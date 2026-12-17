@@ -133,45 +133,20 @@
           </div>
 
           <div class="form-grid">
-            <label class="field" for="public-name">
-              <span>Nome completo ou entidade</span>
+            <label id="public-name-field" class="field" for="public-name">
+              <span id="public-name-label">Nome completo</span>
               <input id="public-name" type="text" maxlength="200" autocomplete="name" required>
             </label>
-            <label class="field" for="public-email">
-              <span>Email</span>
+            <label id="public-email-field" class="field" for="public-email">
+              <span id="public-email-label">Email</span>
               <input id="public-email" type="email" maxlength="320" inputmode="email" autocomplete="email" required>
             </label>
-            <label class="field field-wide" for="public-address">
-              <span>Morada</span>
+            <button type="button" class="text-button field-wide" id="public-donation-receipt" aria-expanded="false" aria-controls="public-address-field" hidden>Pedir recibo</button>
+            <label id="public-address-field" class="field field-wide" for="public-address">
+              <span id="public-address-label">Morada completa</span>
               <textarea id="public-address" rows="2" maxlength="500" autocomplete="street-address" required></textarea>
             </label>
           </div>
-
-          <details class="public-info" id="public-optional">
-            <summary>Dados opcionais</summary>
-            <div class="form-grid">
-              <label class="field" for="public-postal">
-                <span>Código postal</span>
-                <input id="public-postal" type="text" maxlength="32" autocomplete="postal-code" placeholder="0000-000">
-              </label>
-              <label class="field" for="public-locality">
-                <span>Localidade</span>
-                <input id="public-locality" type="text" maxlength="160" autocomplete="address-level2">
-              </label>
-              <label class="field" for="public-contact">
-                <span>Contacto telefónico</span>
-                <input id="public-contact" type="tel" maxlength="64" autocomplete="tel">
-              </label>
-              <label class="field" for="public-nif">
-                <span>NIF / NIPC</span>
-                <input id="public-nif" type="text" maxlength="32" inputmode="numeric" autocomplete="off">
-              </label>
-              <label class="field field-wide" for="public-message">
-                <span>Mensagem ou observações</span>
-                <textarea id="public-message" rows="3" maxlength="2000"></textarea>
-              </label>
-            </div>
-          </details>
 
           <div class="public-honeypot" aria-hidden="true">
             <label for="public-website">Website</label>

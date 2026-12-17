@@ -13,7 +13,7 @@ test('Public payments, profile visibility, MFA and role checks in an empty Postg
     await rows('insert into auth.users(id,email) values ($1,$2)', [id, role + '@example.invalid']);
     await rows('update public.app_users set role=$1 where user_id=$2', [role, id]);
   }
-  await db.exec("insert into public.members(name) values ('Teste'); set role anon");
+  await db.exec("insert into public.members(name,email,address) values ('Sócio','Test@Example.invalid','Rua do Sócio'); set role anon");
   const payment = { request_type: 'membership', name: 'Teste', address: 'Teste', consent: true,
     email: 'test@example.invalid', payment_method: 'Dinheiro', amount: '12.00' };
   const submit = async data => (await rows('select public.submit_public_request($1) as request',
@@ -22,7 +22,10 @@ test('Public payments, profile visibility, MFA and role checks in an empty Postg
   assert.equal(request.status, 'pending');
   const transfer = { ...payment, payment_method: 'MB WAY', payment_date: '2026-01-01', payment_reference: 'Teste' };
   const donation = await submit({ ...transfer, request_type: 'donation', amount: '25.00' });
-  const quota = await submit({ ...transfer, request_type: 'quota', member_number: '1', quota_year: '2026' });
+  const dues = { ...transfer, request_type: 'quota', member_number: '1', quota_year: '2026',
+    name: undefined, address: undefined };
+  const quota = await submit(dues);
+  assert.deepEqual(Object.keys(quota).sort(), ['id','request_number','status']);
   await assert.rejects(submit({ ...payment, request_type: 'donation' }), /pagamento/);
   await assert.rejects(submit({ ...payment, consent: false }), /dados/);
   await assert.rejects(rows('select * from public.members'), { code: '42501' });
@@ -64,7 +67,24 @@ test('Public payments, profile visibility, MFA and role checks in an empty Postg
     assert.ok(result.receipt_id);
   }
   assert.equal((await rows('select * from public.receipts')).length, 3);
+  const [payer] = await rows('select payer_name,payer_address from public.receipts where member_number=1');
+  assert.deepEqual(payer, { payer_name: 'Sócio', payer_address: 'Rua do Sócio' });
   assert.equal((await rows('select dues from public.members where member_number = 1'))[0].dues['2026'], 'Pago');
+  await db.exec('reset role; set role anon');
+  await assert.rejects(submit({ ...payment, address: undefined }), /morada/);
+  await assert.rejects(submit({ ...transfer, request_type: 'donation', address: ' ' }), /morada/);
+  const noReceipt = await submit({ ...transfer, request_type: 'donation', address: undefined });
+  const mismatch = await submit({ ...dues, quota_year: '2027', email: 'other@example.invalid' });
+  assert.deepEqual(Object.keys(mismatch).sort(), Object.keys(quota).sort());
+  await db.exec('reset role; set role authenticated');
+  await session('staff', 'aal1');
+  await assert.rejects(rows('select public.review_public_request($1,null)', [mismatch.id]), /decisão/);
+  await assert.rejects(rows("select public.review_public_request($1,'approve')", [mismatch.id]), /email/);
+  await rows("select public.review_public_request($1,'reject','Dados incorretos')", [mismatch.id]);
+  const [{ result }] = await rows("select public.review_public_request($1,'approve') as result", [noReceipt.id]);
+  assert.equal(result.status, 'approved');
+  assert.equal(result.receipt_id, null);
+  assert.equal((await rows('select * from public.receipts')).length, 3);
   await session('admin', 'aal1');
   assert.equal((await rows('select * from public.receipts')).length, 0);
 });

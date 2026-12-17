@@ -1821,8 +1821,7 @@ tbody tr:last-child td {
 #public-iban { user-select: all; font-variant-numeric: tabular-nums; }
 #copy-iban { min-height: 2.75rem; padding-inline: 0; font-weight: 600; }
 #copy-status:not(:empty) { color: var(--blue-700); margin-bottom: .35rem; }
-#public-optional summary { font-size: 1rem; min-height: 2.75rem; color: var(--blue-700); }
-#public-optional .form-grid { margin-top: .8rem; }
+#public-donation-receipt { justify-self: start; min-height: 2.5rem; }
 .public-information:has(#public-steps[hidden]) { display: none; }
 .public-layout:has(#public-request-form[hidden]) { display: block; max-width: 40rem; margin: auto; }
 #public-email-status:empty { display: none; }

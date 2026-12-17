@@ -11,6 +11,7 @@ export function testTemplates() {
   assert(decisionEmail(request).text.includes('ano 2026'), 'Paid membership year');
   assert(!decisionEmail({ ...request, amount: null, quota_year: null }).text.includes('Confirmámos o pagamento'), 'Historical unpaid membership');
   assert(decisionEmail({ ...request, request_type: 'quota' }).text.includes('ano 2026'), 'Quota approval');
+  assert(decisionEmail({ ...request, request_type: 'quota', name: null }).text.startsWith('Olá,'), 'Dues without a payer name');
   assert(decisionEmail({ ...request, request_type: 'donation' }).text.includes('donativo de 12,00'), 'Donation approval');
   assert(decisionEmail({ ...request, status: 'rejected', review_notes: 'Dados incompletos' }).text.includes('Dados incompletos'), 'Rejection reason');
   assert(decisionEmail({ ...request, status: 'rejected' }).text.includes('não o repita'), 'Avoid duplicate payment');

@@ -804,7 +804,7 @@
       appendCell(row, 'PED-' + request.request_number);
       appendCell(row, dateTimeForDisplay(request.submitted_at));
       appendCell(row, publicRequestTypeLabel(request.request_type));
-      appendCell(row, request.name || '—');
+      appendCell(row, requestPayer(request).name || request.email);
       appendCell(row, request.member_number || '—');
       appendCell(row, request.amount == null ? '—' : euro(request.amount));
       appendCell(row, publicRequestStatusBadge(request.status));
@@ -841,6 +841,16 @@
     );
   }
 
+  // Only the internal view has member data. The database checks the same
+  // number and email again inside the approval transaction.
+  function requestPayer(request) {
+    if (request.request_type !== 'quota' || request.name) return request;
+    return state.members.find(function (member) {
+      return !member.removed && member.member_number === request.member_number &&
+        member.email && member.email.trim().toLowerCase() === request.email;
+    }) || request;
+  }
+
   function publicRequestAddress(request) {
     return [request.address, request.postal, request.locality]
       .filter(function (value) { return Boolean(value); })
@@ -849,24 +859,25 @@
 
   function openPublicRequestReview(request) {
     if (!request || !can('managePublicRequests')) return;
+    var payer = requestPayer(request);
     state.selectedPublicRequest = request;
     state.publicRequestDecision = null;
     setHidden(byId('request-decision-options'), true);
     byId('request-cash-received').checked = false;
     setHidden(byId('request-cash-received-field'), true);
     setValue('request-send-response', 'no');
-    setValue('request-issue-receipt', 'yes');
+    setValue('request-issue-receipt', payer.address ? 'yes' : 'no');
     setValue('request-send-receipt', 'no');
     setValue('request-review-id', request.id);
     setText('request-review-title', publicRequestTypeLabel(request.request_type));
     setText('request-review-reference', 'PED-' + request.request_number);
     setText('request-review-type', publicRequestTypeLabel(request.request_type));
     setText('request-review-date', dateTimeForDisplay(request.submitted_at));
-    setText('request-review-name', request.name || '—');
+    setText('request-review-name', payer.name || 'Verificar número de sócio e email');
     setText('request-review-email', request.email || '—');
     setText('request-review-contact', request.contact || '—');
-    setText('request-review-nif', request.nif || '—');
-    setText('request-review-address', publicRequestAddress(request));
+    setText('request-review-nif', payer.nif || '—');
+    setText('request-review-address', publicRequestAddress(payer));
     setText('request-review-member', request.member_number || '—');
     setText('request-review-year', request.quota_year || '—');
     setText('request-review-amount', request.amount == null ? '—' : euro(request.amount));
@@ -874,6 +885,11 @@
     setText('request-review-payment-date', dateForDisplay(request.payment_date));
     setText('request-review-payment-reference', request.payment_reference || '—');
     setText('request-review-message', request.message || '—');
+    ['contact', 'nif', 'address', 'member', 'year', 'payment-date', 'payment-reference', 'message']
+      .forEach(function (key) {
+        var field = byId('request-review-' + key);
+        setHidden(field.parentElement, field.textContent === '—');
+      });
     setValue('request-review-notes', request.review_notes || '');
 
     var status = byId('request-review-status');
@@ -917,12 +933,15 @@
     }
     state.publicRequestDecision = decision;
     var payment = decision === 'approve' && request.amount != null;
+    var canIssue = payment && Boolean(requestPayer(request).address);
     setHidden(byId('request-cash-received-field'), !payment || request.payment_method !== 'Dinheiro');
     setText('request-decision-title', decision === 'approve' ? 'Confirmar aprovação' : 'Confirmar rejeição');
-    setText('request-decision-summary', 'Pedido PED-' + request.request_number + '. ' + (decision === 'reject' ? 'O pedido ficará rejeitado.' : payment ? 'O pagamento será registado.' : 'Será criado um novo sócio.') + ' Destinatário dos emails: ' + request.email);
+    var summary = decision === 'reject' ? 'O pedido ficará rejeitado.' : 'Será criado um novo sócio.';
+    if (payment) summary = canIssue ? 'O pagamento será registado.' : 'O pagamento será registado sem emissão de recibo.';
+    setText('request-decision-summary', 'Pedido PED-' + request.request_number + '. ' + summary + ' Destinatário dos emails: ' + request.email);
     setText('confirm-request-decision', decision === 'approve' ? 'Confirmar aprovação' : 'Confirmar rejeição');
-    setHidden(byId('request-issue-receipt-field'), !payment);
-    setHidden(byId('request-send-receipt-field'), !payment || valueOf('request-issue-receipt') !== 'yes');
+    setHidden(byId('request-issue-receipt-field'), !canIssue);
+    setHidden(byId('request-send-receipt-field'), !canIssue || valueOf('request-issue-receipt') !== 'yes');
     setHidden(byId('approve-public-request'), true);
     setHidden(byId('reject-public-request'), true);
     setHidden(byId('request-decision-options'), false);
@@ -946,7 +965,8 @@
       return;
     }
     var sendResponse = valueOf('request-send-response') === 'yes';
-    var issueRequested = decision === 'approve' && request.amount != null && valueOf('request-issue-receipt') === 'yes';
+    var issueRequested = decision === 'approve' && request.amount != null &&
+      Boolean(requestPayer(request).address) && valueOf('request-issue-receipt') === 'yes';
     var sendReceipt = issueRequested && valueOf('request-send-receipt') === 'yes';
     setPublicRequestReviewPending(true);
     try {

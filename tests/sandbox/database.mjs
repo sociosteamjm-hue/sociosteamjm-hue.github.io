@@ -139,19 +139,19 @@ export async function createSandbox(db, setup, onSubmit = () => {}) {
   const staff = accounts.get('staff@example.invalid');
   const today = new Date().toISOString().slice(0, 10);
   const payment = { payment_method: 'Transferência bancária', amount: '12.00',
-    payment_date: today, payment_reference: 'TESTE', consent: true, address: 'Rua de Exemplo, 7' };
+    payment_date: today, payment_reference: 'TESTE', consent: true };
   const submit = async data => (await run(null, null, 'select public.submit_public_request($1) as result',
     [JSON.stringify({ ...payment, ...data })]))[0];
   const approve = id => run(staff, 'aal1', "select public.review_public_request($1,'approve') as result", [id]);
   const members = await run(staff, 'aal1', 'select to_jsonb(m) as result from public.members m order by member_number');
   for (const member of members.slice(1, 4)) {
     const request = await submit({ request_type: 'quota', member_number: member.member_number,
-      quota_year: today.slice(0, 4), name: member.name, address: member.address, email: member.email });
+      quota_year: today.slice(0, 4), email: member.email });
     await approve(request.id);
   }
   await submit({ request_type: 'membership', name: 'Dinis Sousa', email: 'dinis@example.invalid',
-    payment_method: 'Dinheiro', payment_date: null, payment_reference: null });
+    address: 'Rua de Exemplo, 7', payment_method: 'Dinheiro', payment_date: null, payment_reference: null });
   await submit({ request_type: 'donation', name: 'Clube Exemplo', email: 'clube@example.invalid',
-    payment_method: 'MB WAY', amount: '25.00' });
+    address: 'Rua de Exemplo, 8', payment_method: 'MB WAY', amount: '25.00' });
   return { createClient };
 }

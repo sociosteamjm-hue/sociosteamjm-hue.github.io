@@ -18,7 +18,7 @@ npm run sandbox --prefix tests
 3. As an administrator or staff member, open **Pedidos**, find the reference and approve or reject it. A cash approval requires confirmation. Check **Sócios** and **Recibos** after approval. Sign out to try another role.
 4. **Repor dados**, reloading or closing the tab clears all test changes. Each tab starts with six fictional members, three receipts and two pending requests. Use only fictional data, including any imported spreadsheets. Downloaded files remain on your device.
 
-The test file runs the BETA pages and SQL through migration 008 in an in-memory PostgreSQL database (PGlite). The local adapter simulates sign-in, MFA and email. It does not exercise password recovery, Supabase networking, Edge Functions, email delivery or real payments. The toolbar and demo accounts exist only in this generated file. Opening the normal `index.html` or `public.html` can still contact the shared project.
+The test file runs the BETA pages and SQL through migration 009 in an in-memory PostgreSQL database (PGlite). The local adapter simulates sign-in, MFA and email. It does not exercise password recovery, Supabase networking, Edge Functions, email delivery or real payments. The toolbar and demo accounts exist only in this generated file. Opening the normal `index.html` or `public.html` can still contact the shared project.
 
 ### GitHub Pages test deployment
 
@@ -81,6 +81,8 @@ If the database predates multi-year quota receipts, run migrations `002`, `003`,
 ### Payment and access migrations
 
 On an isolated database with schema 004, run migrations 005, 006 and 007 in order, skipping any already installed. Deploy both Edge Functions as described in [EMAIL_SETUP.md](EMAIL_SETUP.md). Migration 007 provides the membership payment contract including cash confirmation. Apply 008 once after 007 only in the MFA-ready environment. The original schema file alone does not include these changes. Run migrations from a trusted SQL console.
+
+The shorter BETA form requires [migration 009](supabase/migrations/009_minimal_public_requests.sql) after 008 and the matching decision email template. Apply these only to an isolated environment. Membership needs a name, email and full address. Dues use the member number and registered email. The database checks the pair during approval without disclosing membership information to anonymous users. Donations include an address only when the donor selects **Pedir recibo**. Without an address the donation is approved without a receipt.
 
 ## 2. Create users and assign roles
 

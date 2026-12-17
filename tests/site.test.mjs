@@ -208,9 +208,13 @@ test('All request types, cash, correct fields, IBAN, confirmations and reset', a
   get('copy-iban').click();
   assert.equal(clipboard, get('public-iban').textContent.replace(/\s/g, ''));
   assert.equal(clipboard.length, 25);
-  for (const [type, method, caption] of [
+  for (const field of ['optional', 'postal', 'locality', 'contact', 'nif', 'message']) {
+    assert.equal(get('public-' + field), null);
+  }
+  for (const [type, method, caption, receipt = false] of [
     ['membership','Dinheiro','Pedir adesão'], ['membership','Transferência bancária','Pedir adesão'],
-    ['quota','MB WAY','Comunicar pagamento'], ['donation','Transferência bancária','Comunicar donativo']
+    ['quota','MB WAY','Comunicar pagamento'], ['donation','Transferência bancária','Comunicar donativo'],
+    ['donation','MB WAY','Comunicar donativo',true]
   ]) {
     change('public-payment-method','Dinheiro');
     change('public-request-type',type);
@@ -220,22 +224,38 @@ test('All request types, cash, correct fields, IBAN, confirmations and reset', a
     assert.equal(get('public-payment-fields').hidden,method === 'Dinheiro');
     assert.equal(get('public-amount').required,type === 'donation');
     assert.equal(get('public-member-number').required,type === 'quota');
+    assert.equal(get('public-name-field').hidden, type === 'quota');
+    assert.equal(get('public-name').required, type !== 'quota');
+    assert.equal(get('public-address-field').hidden, type !== 'membership');
+    assert.equal(get('public-donation-receipt').hidden, type !== 'donation');
     assert.equal(get('public-transfer').hidden,method !== 'Transferência bancária');
     assert.equal(get('public-mbway').hidden,method !== 'MB WAY');
     const form = get('public-request-form');
     assert.ok(!form.checkValidity());
-    get('public-name').value = 'Teste';
-    get('public-address').value = 'Teste';
+    if (type !== 'quota') get('public-name').value = 'Teste';
+    if (type === 'membership') get('public-address').value = 'Teste';
     get('public-email').value = 'example@example.invalid';
     get('public-member-number').value = '33';
     get('public-payment-reference').value = 'Ref';
     if (type === 'donation') get('public-amount').value = '32';
     get('public-consent').checked = true;
     assert.ok(form.checkValidity());
+    if (type === 'donation') {
+      get('public-donation-receipt').click();
+      assert.equal(get('public-address-field').hidden, false);
+      assert.equal(get('public-address').required, true);
+      assert.ok(!form.checkValidity());
+      get('public-address').value = 'Teste';
+      if (!receipt) get('public-donation-receipt').click();
+      assert.ok(form.checkValidity());
+    }
     form.requestSubmit();
     await wait(() => !get('public-success').hidden);
     const payload = calls.at(-1).body.payload;
     assert.equal(payload.payment_method,method);
+    assert.equal('name' in payload, type !== 'quota');
+    assert.equal('address' in payload, type === 'membership' || receipt);
+    for (const key of ['postal', 'locality', 'contact', 'nif', 'message']) assert.ok(!(key in payload));
     assert.equal(payload.amount,type === 'donation' ? '32' : '12.00');
     assert.equal(payload.member_number,type === 'quota' ? '33' : undefined);
     assert.equal(payload.payment_date === null, method === 'Dinheiro');
@@ -245,5 +265,5 @@ test('All request types, cash, correct fields, IBAN, confirmations and reset', a
     assert.equal(get('public-request-type').value,'membership');
     assert.ok(!get('public-consent').checked);
   }
-  assert.equal(calls.length, 4);
+  assert.equal(calls.length, 5);
 });

@@ -6,7 +6,8 @@ const files = [
   'migrations/005_email_optional_receipts.sql',
   'migrations/006_gmail_delivery_claim.sql',
   'migrations/007_membership_payments.sql',
-  'migrations/008_admin_mfa.sql'
+  'migrations/008_admin_mfa.sql',
+  'migrations/009_minimal_public_requests.sql'
 ];
 
 export const setup = [`

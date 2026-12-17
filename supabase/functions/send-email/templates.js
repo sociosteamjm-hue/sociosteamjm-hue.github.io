@@ -24,7 +24,7 @@ export function acknowledgementEmail(request, contactEmail) {
 export function decisionEmail(request, contactEmail) {
   const type = { membership: 'adesão', quota: 'pagamento de quotas', donation: 'donativo' }[request.request_type] || 'adesão';
   const approved = request.status === 'approved';
-  let text = 'Olá ' + request.name + ',\n\n';
+  let text = request.name ? 'Olá ' + request.name + ',\n\n' : 'Olá,\n\n';
   if (approved) {
     text += 'O seu pedido de ' + type + ', com a referência PED-' + request.request_number + ', foi aprovado pela equipa da Associação Team JM.';
     if (request.request_type === 'membership') {

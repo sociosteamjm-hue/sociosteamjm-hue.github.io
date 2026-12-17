@@ -4,7 +4,8 @@
   var state = {
     client: null,
     config: null,
-    pending: false
+    pending: false,
+    donationReceipt: false
   };
 
   function byId(id) {
@@ -104,11 +105,24 @@
     byId('public-amount').required = donation;
     if (!donation) byId('public-amount').value = '';
 
-    ['public-member-number', 'public-quota-year'].forEach(function (id) {
-      setHidden(byId(id + '-field'), !quota);
-      byId(id).disabled = !quota;
-      byId(id).required = quota;
-    });
+    function showField(id, visible) {
+      setHidden(byId(id + '-field'), !visible);
+      byId(id).disabled = !visible;
+      byId(id).required = visible;
+      if (!visible && id !== 'public-quota-year') byId(id).value = '';
+    }
+    showField('public-member-number', quota);
+    showField('public-quota-year', quota);
+    showField('public-name', !quota);
+    showField('public-address', membership || (donation && state.donationReceipt));
+    byId('public-email-field').classList.toggle('field-wide', quota);
+    byId('public-email-label').textContent = quota ? 'Email associado ao número de sócio' : 'Email';
+    byId('public-name-label').textContent = donation ? 'Nome completo ou entidade' : 'Nome completo';
+    byId('public-address-label').textContent = donation ? 'Morada completa para o recibo' : 'Morada completa';
+    var receipt = byId('public-donation-receipt');
+    setHidden(receipt, !donation);
+    receipt.setAttribute('aria-expanded', String(state.donationReceipt));
+    receipt.textContent = state.donationReceipt ? 'Cancelar pedido de recibo' : 'Pedir recibo';
     setHidden(byId('public-transfer'), !transfer);
     setHidden(byId('public-mbway'), cash || transfer);
     setHidden(byId('public-cash-note'), !cash);
@@ -143,14 +157,7 @@
     var type = valueOf('public-request-type');
     var payload = {
       request_type: type,
-      name: valueOf('public-name'),
       email: valueOf('public-email'),
-      contact: valueOf('public-contact'),
-      nif: valueOf('public-nif'),
-      address: valueOf('public-address'),
-      postal: valueOf('public-postal'),
-      locality: valueOf('public-locality'),
-      message: valueOf('public-message'),
       consent: Boolean(byId('public-consent') && byId('public-consent').checked),
       website: valueOf('public-website')
     };
@@ -158,6 +165,9 @@
     if (type === 'quota') {
       payload.member_number = valueOf('public-member-number');
       payload.quota_year = valueOf('public-quota-year');
+    } else {
+      payload.name = valueOf('public-name');
+      if (type === 'membership' || state.donationReceipt) payload.address = valueOf('public-address');
     }
     payload.amount = type === 'donation' ? valueOf('public-amount') : state.config.annualFee.toFixed(2);
     payload.payment_method = valueOf('public-payment-method');
@@ -214,7 +224,7 @@
   function resetForm() {
     var form = byId('public-request-form');
     if (form) form.reset();
-    byId('public-optional').open = false;
+    state.donationReceipt = false;
     setHidden(byId('public-steps'), false);
     var today = new Date().toISOString().slice(0, 10);
     var paymentDate = byId('public-payment-date');
@@ -273,7 +283,15 @@
     if (steps && window.matchMedia && window.matchMedia('(max-width: 860px)').matches) steps.open = false;
     byId('copy-iban').addEventListener('click', copyIban);
     byId('public-payment-method').addEventListener('change', updateRequestType);
-    byId('public-request-type').addEventListener('change', updateRequestType);
+    byId('public-request-type').addEventListener('change', function () {
+      state.donationReceipt = false;
+      updateRequestType();
+    });
+    byId('public-donation-receipt').addEventListener('click', function () {
+      state.donationReceipt = !state.donationReceipt;
+      updateRequestType();
+      if (state.donationReceipt) byId('public-address').focus();
+    });
     byId('public-request-form').addEventListener('submit', submitRequest);
     byId('public-new-request').addEventListener('click', function () {
       resetForm();
