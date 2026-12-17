@@ -2,6 +2,7 @@
   "name": "team-jm-offline-tests",
   "private": true,
   "scripts": {
+    "sandbox": "node sandbox/build.mjs",
     "test": "node --test *.test.mjs"
   },
   "devDependencies": {

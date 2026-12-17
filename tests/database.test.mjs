@@ -1,5 +1,5 @@
 import { PGlite } from '@electric-sql/pglite';
-import { readFileSync } from 'node:fs';
+import { setup } from './test-db.mjs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
@@ -8,23 +8,7 @@ test('Public payments, profile visibility, MFA and role checks in an empty Postg
   t.after(() => db.close());
   const rows = async (sql, args) => (await db.query(sql, args)).rows;
   const ids = { admin: crypto.randomUUID(), staff: crypto.randomUUID(), viewer: crypto.randomUUID() };
-  await db.exec(`
-    create role anon;
-    create role authenticated;
-    create role service_role;
-    create schema auth;
-    create table auth.users (id uuid primary key, email text, raw_user_meta_data jsonb);
-    create function auth.jwt() returns jsonb language sql stable as
-      $$select current_setting('request.jwt.claims', true)::jsonb$$;
-    create function auth.uid() returns uuid language sql stable as
-      $$select (auth.jwt()->>'sub')::uuid$$;
-    grant usage on schema auth to authenticated, anon;
-  `);
-  for (const file of ['schema.sql', 'migrations/005_email_optional_receipts.sql',
-    'migrations/006_gmail_delivery_claim.sql', 'migrations/007_membership_payments.sql',
-    'migrations/008_admin_mfa.sql']) {
-    await db.exec(readFileSync(new URL('../supabase/' + file, import.meta.url), 'utf8'));
-  }
+  for (const sql of setup) await db.exec(sql);
   for (const [role, id] of Object.entries(ids)) {
     await rows('insert into auth.users(id,email) values ($1,$2)', [id, role + '@example.invalid']);
     await rows('update public.app_users set role=$1 where user_id=$2', [role, id]);

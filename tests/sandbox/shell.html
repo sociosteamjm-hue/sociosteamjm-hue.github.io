@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="pt-PT">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'wasm-unsafe-eval'; style-src 'unsafe-inline'; connect-src 'none'; img-src data:; frame-src about:; form-action 'none'; base-uri 'none'">
+  <title>Team JM · BETA · Teste local</title>
+  <style>
+    body { position: fixed; inset: 0; display: flex; flex-direction: column; margin: 0;
+      font: 14px/1.45 system-ui, sans-serif; color: #102a43; background: #eef3f7; }
+    header, nav { display: flex; align-items: center; flex-wrap: wrap; }
+    header { background: #102a43; color: white; padding: 0 clamp(10px,2.4vw,36px); gap: 0 1.6em; }
+    header strong { color: #ffda87; font-size: .85em; letter-spacing: .07em; }
+    nav { gap: 1.35em; }
+    button { font: inherit; border: 0; padding: .9em 0; background: none; color: #cbdaea; cursor: pointer; }
+    button:hover, button[aria-pressed=true] { color: white; }
+    button[aria-pressed=true] { box-shadow: inset 0 -3px #ffda87; }
+    button:focus-visible { outline: 2px solid #ffda87; outline-offset: -2px; }
+    #reset { margin-left: auto; font-size: .92em; text-decoration: underline; text-underline-offset: .25em; }
+    header span { font-size: .88em; color: #d3e2f0; }
+    main { margin: auto; text-align: center; max-width: 32em; padding: 1rem; }
+    iframe { flex: 1; width: 100%; min-height: 0; border: 0; }
+    @media (max-width: 980px) {
+      header { gap: 0 1em; }
+      header span { order: 4; width: 100%; padding: .35em 0 .6em; }
+    }
+    @media (max-width: 560px) {
+      header { font-size: 13px; justify-content: space-between; gap: 0 .6em; }
+      header span { font-size: 11px; }
+      nav { gap: 1em; }
+      #reset { margin: 0; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <strong>BETA</strong>
+    <nav aria-label="Teste local">
+      <button id="open-public" aria-pressed="true" disabled>Formulário</button>
+      <button id="open-internal" aria-pressed="false" disabled>Gestão</button>
+    </nav>
+    <span>Use dados fictícios. Sem pagamentos nem emails reais. Recarregar apaga os testes.</span>
+    <button id="reset">Repor dados</button>
+  </header>
+  <main id="loading" role="status">A preparar os dados de teste…</main>
+  <iframe id="public" title="Formulário de teste" hidden></iframe>
+  <iframe id="internal" title="Gestão de teste" hidden></iframe>
+  <!-- BUNDLE -->
+</body>
+</html>

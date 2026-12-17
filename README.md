@@ -4,10 +4,27 @@
 
 BETA, UAT and PROD currently point to the same Supabase project. Publishing a Git branch does not isolate database changes, authentication, payment requests or email. Use the offline suite below or an isolated project with synthetic accounts. Do not apply migration 008 to the shared project while PROD or UAT lacks the second-factor screen. It would block administrator access from those clients.
 
-Run these checks locally with Node 24.15+ LTS and npm. Only the test suite needs a local npm installation. The site uses the vendored browser libraries.
+### Interactive BETA test
+
+Open **`tests/Team-JM-BETA.html`** in a recent browser. This generated file works offline. You can copy it to another computer. To build or refresh the file from this checkout, use Node 24.15+ and npm.
 
 ```sh
 npm ci --prefix tests --ignore-scripts
+npm run sandbox --prefix tests
+```
+
+1. In **Formulário**, choose a request type and payment method, click **Preencher com dados de teste**, check the consent box and submit. Keep the PED reference.
+2. Switch to **Gestão** in the test toolbar. Choose **Administrador**, **Equipa** or **Consulta** and click **Entrar**. The account fields are prefilled. The simulated administrator code is `123456`.
+3. As an administrator or staff member, open **Pedidos**, find the reference and approve or reject it. A cash approval requires confirmation. Check **Sócios** and **Recibos** after approval. Sign out to try another role.
+4. **Repor dados**, reloading or closing the tab clears all test changes. Each tab starts with six fictional members, three receipts and two pending requests. Use only fictional data, including any imported spreadsheets. Downloaded files remain on your device.
+
+The test file runs the BETA pages and SQL through migration 008 in an in-memory PostgreSQL database (PGlite). The local adapter simulates sign-in, MFA and email. It does not exercise password recovery, Supabase networking, Edge Functions, email delivery or real payments. The toolbar and demo accounts exist only in this generated file. Opening the normal `index.html` or `public.html` can still contact the shared project.
+
+### Automated checks
+
+After installing the test dependencies, run the following from the repository root.
+
+```sh
 npm test --prefix tests
 node supabase/functions/submit-public-request/handler.mock-test.mjs
 node supabase/functions/send-email/handler.mock-test.mjs

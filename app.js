@@ -962,8 +962,7 @@
       if (sendResponse) await sendEmail({ kind: 'decision', request_id: request.id });
       if (sendReceipt && response.receipt_id) await sendEmail({ kind: 'receipt', receipt_id: response.receipt_id, request_id: request.id });
       await refreshData();
-      closeDialog(byId('request-review-modal'));
-      state.selectedPublicRequest = null;
+      closeDialog(byId('request-review-modal'), true);
 
       var detail = '';
       if (response.member_number) detail = ' Sócio n.º ' + response.member_number + ' criado/atualizado.';
