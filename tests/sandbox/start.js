@@ -50,5 +50,5 @@ get('reset').onclick = () => {
 };
 start().catch(error => {
   console.error(error);
-  get('loading').textContent = 'Não foi possível iniciar o teste local. Abra o ficheiro numa versão recente do Edge, Chrome ou Firefox com JavaScript e WebAssembly ativos.';
+  get('loading').textContent = 'Não foi possível iniciar o teste. Abra esta página numa versão recente do Edge, Chrome ou Firefox com JavaScript e WebAssembly ativos.';
 });

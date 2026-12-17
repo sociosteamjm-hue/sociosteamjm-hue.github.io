@@ -23,11 +23,21 @@ function page(t, testSDK, internal) {
     runScripts: 'dangerously', pretendToBeVisual: true, virtualConsole, url: 'https://test.invalid/',
     beforeParse(w) {
       w.testSDK = testSDK;
-      w.testSession = w.sessionStorage;
+      const store = new Map();
+      w.testSession = {
+        getItem: key => store.get(key) ?? null,
+        setItem: (key, value) => store.set(key, value),
+        removeItem: key => store.delete(key)
+      };
       w.fetch = () => { throw new Error('Unexpected network request'); };
     }
   });
-  t.after(() => { window.close(); assert.deepEqual(errors, []); });
+  t.after(() => {
+    assert.equal(window.localStorage.length, 0);
+    assert.equal(window.sessionStorage.length, 0);
+    window.close();
+    assert.deepEqual(errors, []);
+  });
   assert.equal(window.document.querySelector('a[href]:not([href^="#"]),script[src],link[href]'), null);
   return id => window.document.getElementById(id);
 }
@@ -39,6 +49,7 @@ test('Offline BETA form → admin review → member and receipt, with no email d
   const sdk = await createSandbox(db, setup, request => { submitted = request; });
   const form = page(t, sdk, false);
   await waitFor(() => !form('public-submit-button').disabled);
+  form('theme-toggle').click();
   form('sample').click();
   assert.equal(form('public-consent').checked, false);
   form('public-consent').click();
@@ -49,6 +60,7 @@ test('Offline BETA form → admin review → member and receipt, with no email d
 
   const get = page(t, sdk, true);
   await waitFor(() => !get('login-screen').hidden && get('login-password').value === password);
+  assert.ok(get('login-email').readOnly && get('login-password').readOnly);
   get('login-form').requestSubmit();
   await waitFor(() => !get('mfa-form').hidden);
   get('mfa-code').value = code;

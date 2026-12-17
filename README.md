@@ -20,6 +20,12 @@ npm run sandbox --prefix tests
 
 The test file runs the BETA pages and SQL through migration 008 in an in-memory PostgreSQL database (PGlite). The local adapter simulates sign-in, MFA and email. It does not exercise password recovery, Supabase networking, Edge Functions, email delivery or real payments. The toolbar and demo accounts exist only in this generated file. Opening the normal `index.html` or `public.html` can still contact the shared project.
 
+### GitHub Pages test deployment
+
+The demo has its own publishing repository, `sociosteamjm-hue/team-jm-beta`. GitHub Pages serves the root of its `BETA` branch at `https://sociosteamjm-hue.github.io/team-jm-beta/` once enabled. Keep the main site's Pages source on `PROD`. The two sites share a domain, so the demo uses an in-memory store for its settings and simulated login. Anyone with the demo URL can try all roles. Each visitor's test records stay in their own tab.
+
+To publish a new test build, check out `BETA` here, run the automated checks and rebuild the sandbox. Copy only the generated `tests/Team-JM-BETA.html` to `index.html` in the separate deployment repository. Keep its empty `.nojekyll` file, commit and push its `BETA` branch. Never publish the normal entry points, Supabase configuration or real data to the test site.
+
 ### Automated checks
 
 After installing the test dependencies, run the following from the repository root.

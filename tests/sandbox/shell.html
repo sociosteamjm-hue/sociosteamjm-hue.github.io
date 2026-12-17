@@ -3,8 +3,11 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow, noarchive">
+  <meta name="referrer" content="no-referrer">
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'wasm-unsafe-eval'; style-src 'unsafe-inline'; connect-src 'none'; img-src data:; frame-src about:; form-action 'none'; base-uri 'none'">
-  <title>Team JM · BETA · Teste local</title>
+  <link rel="icon" href="data:,">
+  <title>Team JM · BETA · Ambiente de teste</title>
   <style>
     body { position: fixed; inset: 0; display: flex; flex-direction: column; margin: 0;
       font: 14px/1.45 system-ui, sans-serif; color: #102a43; background: #eef3f7; }
@@ -35,14 +38,17 @@
 <body>
   <header>
     <strong>BETA</strong>
-    <nav aria-label="Teste local">
+    <nav aria-label="Ambiente de teste">
       <button id="open-public" aria-pressed="true" disabled>Formulário</button>
       <button id="open-internal" aria-pressed="false" disabled>Gestão</button>
     </nav>
-    <span>Use dados fictícios. Sem pagamentos nem emails reais. Recarregar apaga os testes.</span>
+    <span>Use dados fictícios. Sem emails nem pagamentos reais. Recarregar apaga os testes.</span>
     <button id="reset">Repor dados</button>
   </header>
-  <main id="loading" role="status">A preparar os dados de teste…</main>
+  <main id="loading" role="status">
+    A preparar os dados de teste…
+    <noscript>Ative o JavaScript para abrir a demonstração.</noscript>
+  </main>
   <iframe id="public" title="Formulário de teste" hidden></iframe>
   <iframe id="internal" title="Gestão de teste" hidden></iframe>
   <!-- BUNDLE -->

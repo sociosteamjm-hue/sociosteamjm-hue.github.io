@@ -62,6 +62,12 @@ function internalPage(doc) {
   doc.querySelector('#receipt-print-sheet footer').textContent = 'EXEMPLAR DE TESTE · SEM VALOR FISCAL';
   doc.querySelector('#request-decision-options p.form-hint:not([id])').textContent = 'Os envios de email são simulados.';
   doc.querySelector('#forgot-password').hidden = true;
+  // The demo and live site may share a Pages origin. Only the role selector
+  // should supply credentials here, never a real account or saved password.
+  for (const input of doc.querySelectorAll('#login-email, #login-password')) {
+    input.readOnly = true;
+    input.removeAttribute('name');
+  }
   doc.querySelector('#login-form').insertAdjacentHTML('afterbegin', `
     <label class="field"><span>Perfil de teste</span>
       <select id="demo-role">
@@ -86,9 +92,9 @@ function internalPage(doc) {
       }
     });`);
   return `
-    (function (sessionStorage) {
+    (function (sessionStorage, localStorage) {
       ${access}
-    })(parent.testSession);
+    })(parent.testSession, parent.testSession);
     ${app}
     const role = document.getElementById('demo-role');
     function fillLogin() {
@@ -120,7 +126,7 @@ export function buildPage(internal) {
     `window.supabase = parent.testSDK;
     window.TEAM_JM_UAT_CONFIG = { supabaseUrl: 'https://test.invalid', supabaseAnonKey: 'offline',
       annualFee: 12, startYear: 2026, maxImportRows: 2000 };`,
-    read('theme.js').replace('team-jm-color-theme', 'team-jm-test-theme'),
+    read('theme.js').replaceAll('window.localStorage', 'parent.testSession'),
     internal ? read('vendor/xlsx-0.20.3.full.min.js') : '',
     logic
   ].join('\n;\n').replace(/<\/script/gi, '<\\/script');
